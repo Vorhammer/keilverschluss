@@ -83,52 +83,84 @@
   const setFill = (f, t0, t1) => { f.style.left = `calc(var(--off) + (100% - 2 * var(--off)) * ${t0})`; f.style.width = `calc((100% - 2 * var(--off)) * ${t1 - t0})`; };
   // Doppelregler: Das Ziehen übernimmt die Seite selbst, damit der Wert beim Anfassen nicht springt (der sichtbare Halbkreis liegt
   // neben der Griffmitte des Browser-Reglers). Angefasst wird der nächste Griff; liegen beide auf einem Wert, entscheidet die Seite
-  // des Punkts. Die Regler-Elemente bleiben für Tastatur und Bildschirmleser. Sie erlauben feine Werte (eingetippt); beim Ziehen
-  // rasten sie auf ihr Raster ein, Pfeiltasten gehen zum nächsten Rasterpunkt. Ob die Griffe zu Beginn einer Geste auf einem Wert
-  // lagen, wird einmal gemerkt, damit Mitschieben nicht abbricht.
+  // des Punkts. Mit Finger oder Stift beginnt das Ziehen erst bei einer waagrechten Bewegung, damit senkrechtes Scrollen nichts
+  // verstellt; ein Tippen auf die Spur setzt den Griff dorthin. Werte ändern sich erst ab 3 px Weg und rasten in Zugrichtung ein,
+  // so bleibt ein eingetippter feiner Wert beim Anfassen stehen. Die Regler-Elemente bleiben für Tastatur und Bildschirmleser.
+  // Ob die Griffe zu Beginn einer Geste auf einem Wert lagen, wird einmal gemerkt, damit Mitschieben nicht abbricht.
   const r1 = (v) => Math.round(v * 10) / 10;
-  const dualCtl = (lo, hi, st, onMove) => {
+  let kbd = false;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) { kbd = true; document.documentElement.classList.add('kbd'); } }, true);
+  document.addEventListener('pointerdown', () => { kbd = false; document.documentElement.classList.remove('kbd'); }, true);
+  const dualCtl = (lo, hi, st, onMove, cur, setBoth) => {
     const g = { active: false, same: false };
     const box = lo.parentElement, mn = +lo.min, mx = +lo.max;
-    const snap = (v) => r1(Math.min(Math.max(Math.round(v / st) * st, mn), mx));
+    const clamp = (v) => Math.min(Math.max(v, mn), mx);
     const pos = (v, r, o) => r.left + o + (r.width - 2 * o) * (v - mn) / (mx - mn);
-    let drag = null;
-    const move = (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      const { r, o } = drag, t = (e.clientX - drag.dx - r.left - o) / (r.width - 2 * o);
-      const v = snap(mn + Math.min(Math.max(t, 0), 1) * (mx - mn));
-      if (v === +drag.inp.value) return;
-      drag.inp.value = v; onMove(drag.which, v, g);
+    // in Zugrichtung einrasten: ein feiner Wert bleibt stehen, bis der nächste Rasterpunkt in Zugrichtung erreicht ist
+    const toward = (raw, c) => { let v = r1(clamp(Math.round(raw / st) * st)); if ((raw > c && v < c) || (raw < c && v > c)) v = c; return v; };
+    let d = null;
+    const apply = (e, jump) => {
+      const { r, o } = d, raw = mn + Math.min(Math.max((e.clientX - (jump ? 0 : d.dx) - r.left - o) / (r.width - 2 * o), 0), 1) * (mx - mn);
+      const c = cur(d.which), v = jump ? r1(clamp(Math.round(raw / st) * st)) : toward(raw, c);
+      if (v === c) return;
+      d.inp.value = v; onMove(d.which, v, g);
+    };
+    const begin = () => {
+      d.started = true; g.active = true; g.same = cur('lo') === cur('hi');
+      try { box.setPointerCapture(d.id); } catch (err) { /* egal */ }
+      d.inp.focus({ preventScroll: true });
     };
     box.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (d || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      // ein offenes Eingabefeld zuerst abschließen, damit Griffwahl und Ausgangslage vom übernommenen Wert ausgehen
+      const ae = document.activeElement;
+      if (e.pointerType === 'mouse' && ae && ae.classList && ae.classList.contains('vin')) ae.blur();
       const r = box.getBoundingClientRect(), o = parseFloat(getComputedStyle(box).getPropertyValue('--off')) || 8;
-      const pl = pos(+lo.value, r, o), ph = pos(+hi.value, r, o), x = e.clientX;
+      const pl = pos(cur('lo'), r, o), ph = pos(cur('hi'), r, o), x = e.clientX;
       const which = Math.abs(ph - pl) < 1 ? (x < pl ? 'lo' : 'hi') : (Math.abs(x - pl) <= Math.abs(x - ph) ? 'lo' : 'hi');
-      const inp = which === 'lo' ? lo : hi, p0 = which === 'lo' ? pl : ph;
-      // auf dem Halbkreis angefasst: Abstand merken; daneben: der Griff springt unter den Zeiger
+      const p0 = which === 'lo' ? pl : ph;
       const grab = which === 'lo' ? x >= p0 - 2 * o && x <= p0 + 2 : x <= p0 + 2 * o && x >= p0 - 2;
-      drag = { which, inp, dx: grab ? x - p0 : 0, r, o, id: e.pointerId };
-      g.active = true; g.same = +lo.value === +hi.value;
-      try { box.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
-      e.preventDefault(); inp.focus({ preventScroll: true });
-      if (!grab) move(e);
+      d = { which, inp: which === 'lo' ? lo : hi, dx: grab ? x - p0 : 0, grab, r, o, id: e.pointerId, x0: x, y0: e.clientY, started: false, mouse: e.pointerType === 'mouse', start: [cur('lo'), cur('hi')] };
+      if (d.mouse) { e.preventDefault(); begin(); if (!grab) apply(e, true); }
     });
-    box.addEventListener('pointermove', move);
-    const end = (e) => { if (drag && e.pointerId === drag.id) { drag = null; g.active = false; } };
-    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+    box.addEventListener('pointermove', (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      const mx0 = Math.abs(e.clientX - d.x0), my0 = Math.abs(e.clientY - d.y0);
+      if (!d.started) { if (mx0 < 4 || mx0 <= my0) return; begin(); }
+      if (!d.moved && mx0 < 3) return;
+      d.moved = true;
+      // neben dem Griff angesetzt: erst unter den Finger setzen, dann normal weiter
+      if (!d.grab && !d.mouse && !d.jumped) { d.jumped = true; apply(e, true); } else apply(e, false);
+    });
+    box.addEventListener('pointerup', (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      // Tippen ohne Bewegung auf die Spur: Griff dorthin
+      if (!d.started && !d.grab) { begin(); apply(e, true); }
+      d = null; g.active = false;
+    });
+    box.addEventListener('pointercancel', (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      // abgebrochen (etwa weil der Browser doch scrollt): Ausgangswerte wiederherstellen
+      if (d.started && (cur('lo') !== d.start[0] || cur('hi') !== d.start[1])) setBoth(d.start[0], d.start[1]);
+      d = null; g.active = false;
+    });
     for (const [inp, which] of [[lo, 'lo'], [hi, 'hi']]) {
       inp.addEventListener('keydown', (e) => {
-        const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
+        const k0 = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
         const endv = e.key === 'Home' ? mn : e.key === 'End' ? mx : null;
-        if (d === undefined && endv === null) return;
-        e.preventDefault(); g.active = true; g.same = +lo.value === +hi.value;
-        const q = +inp.value / st, k = d > 0 ? Math.floor(q + 1e-9) + d : Math.ceil(q - 1e-9) + d;
-        const v = endv !== null ? endv : r1(Math.min(Math.max(k * st, mn), mx));
+        if (k0 === undefined && endv === null) return;
+        e.preventDefault(); g.active = true; g.same = cur('lo') === cur('hi');
+        const q = cur(which) / st, k = k0 > 0 ? Math.floor(q + 1e-9) + k0 : Math.ceil(q - 1e-9) + k0;
+        const v = endv !== null ? endv : r1(clamp(k * st));
         inp.value = v; onMove(which, v, g); g.active = false;
       });
-      // Eingaben, die nicht über Zeiger oder Tasten kommen (etwa Hilfstechnik), wie gewohnt übernehmen
-      inp.addEventListener('input', () => { if (drag) return; const v = snap(+inp.value); inp.value = v; g.active = false; onMove(which, v, g); });
+      // Änderungen von Hilfstechnik (Bildschirmleser) in ihrer Richtung zum nächsten Rasterpunkt
+      inp.addEventListener('input', () => {
+        if (d) return;
+        const raw = +inp.value, c = cur(which);
+        const v = r1(clamp(raw > c ? Math.ceil(raw / st - 1e-9) * st : raw < c ? Math.floor(raw / st + 1e-9) * st : c));
+        inp.value = v; g.active = false; if (v !== c) onMove(which, v, g);
+      });
     }
   };
   const gestureSame = (g, same) => { if (!g.active) { g.active = true; g.same = same; } return g.same; };
@@ -150,7 +182,7 @@
     if (a > b) { if (from) { if (which === 'lo') a = b; else b = a; } else if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
     S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll();
   };
-  dualCtl(bwLo, bwHi, 1, onWidth);
+  dualCtl(bwLo, bwHi, 1, onWidth, (w) => (w === 'lo' ? S.bmin : S.bmax), (a, b) => { S.bmin = a; S.bmax = b; bwLo.value = a; bwHi.value = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); });
 
   const renderDetail = () => {
     const W = 480, Hh = 190, sc = 9, cx = 238, by = 140;
@@ -254,7 +286,7 @@
     if (lo > hi - 0.5) { if (which === 'lo') lo = hi - 0.5; else hi = lo + 0.5; aLo.value = lo; aHi.value = hi; }
     S.amin = lo; S.amax = hi; S.variants = null; cancelJob(); save(); renderAngles(); renderAll();
   };
-  dualCtl(aLo, aHi, 0.5, onAngle);
+  dualCtl(aLo, aHi, 0.5, onAngle, (w) => (w === 'lo' ? S.amin : S.amax), (a, b) => { S.amin = a; S.amax = b; aLo.value = a; aHi.value = b; S.variants = null; cancelJob(); save(); renderAngles(); renderAll(); });
   const renderTarget = () => {
     zOrder(tLo, tHi);
     const mn = +tLo.min, mx = +tLo.max;
@@ -338,7 +370,7 @@
     render: () => renderWidth(),
     apply: (lo, hi) => { S.bmin = lo; S.bmax = hi; bwLo.value = lo; bwHi.value = hi; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); },
   });
-  dualCtl(tLo, tHi, 10, onTarget);
+  dualCtl(tLo, tHi, 10, onTarget, (w) => (w === 'lo' ? S.tlo : S.thi), (a, b) => { S.tlo = a; S.thi = b; tLo.value = a; tHi.value = b; S.variants = null; cancelJob(); save(); renderTarget(); renderAll(); });
   // Rechnung im Hintergrund (Web Worker), damit die Seite nicht einfriert; Fallback ohne Worker
   let worker = null, job = 0, running = null, noWorker = false, lastMsg = null;
   const optBtn = $('opt');
