@@ -168,7 +168,7 @@
         const raw = sc.fromT(+inp.value / 1000), c = cur(which);
         let v = snap(raw);
         if (raw > c && v <= c) v = next(c, 1); else if (raw < c && v >= c) v = next(c, -1);
-        if (v !== c) onMove(which, v); else onMove(which, c);
+        if (v !== c) onMove(which, v); else inp.value = sc.toT(c) * 1000;
       });
     }
   };
@@ -241,8 +241,10 @@
       if (S.exist.includes(c) || S.added.includes(c)) return;
       S[list] = KV.uniq([...S[list], c]); if (list === 'exist') { S.variants = null; cancelJob(); }
       save(); renderAll();
+      const x = [...document.querySelectorAll('.chip .x')].find((e) => e.getAttribute('aria-label') === `${fd(c)} entfernen`); if (x) x.focus();
     });
-    box.replaceChildren(`${fd(c)} entfernt · `, b); box.hidden = false;
+    const t = document.createElement('span'); t.textContent = `${fd(c)} entfernt`;
+    box.replaceChildren(t, b); box.hidden = false; b.focus({ preventScroll: true });
     clearTimeout(undoTimer); undoTimer = setTimeout(() => { box.hidden = true; }, 6000);
   };
   const chipRow = (box, list, hatched) => {
@@ -494,7 +496,8 @@ self.onmessage = (e) => {
     if (!S.opt) return;
     const head = document.createElement('div'); head.className = 'small'; head.textContent = 'Optimierung: je Anzahl Fräser die schmalsten Lamellen im Mittel';
     box.appendChild(head);
-    const desc = (r) => r.cov > 0 && S.tlo === S.thi ? `Lamelle ${fw(Math.ceil(r.mean * 10 - 1e-6) / 10)} mm` : r.cov > 0 ? `Ø ${r.mean.toFixed(1).replace('.', ',')} mm · max ${wUp(r.worst)} mm` + (r.cov < 1 ? ` · deckt ${Math.floor(r.cov * 100)} %` : '') : 'deckt nichts ab';
+    const none = S.tlo === S.thi ? 'nicht erreichbar' : 'deckt nichts ab';
+    const desc = (r) => r.cov > 0 && S.tlo === S.thi ? `Lamelle ${mm1(Math.ceil(r.mean * 10 - 1e-6) / 10)} mm` : r.cov > 0 ? `Ø ${r.mean.toFixed(1).replace('.', ',')} mm · max ${wUp(r.worst)} mm` + (r.cov < 1 ? ` · deckt ${Math.floor(r.cov * 100)} %` : '') : none;
     const line = (k, content) => { const row = document.createElement('div'); row.className = 'orow'; const s = document.createElement('span'); s.className = 'small num'; s.textContent = k; row.appendChild(s); row.appendChild(content); box.appendChild(row); };
     const txtEl = (t) => { const e = document.createElement('span'); e.className = 'msg'; e.textContent = t; return e; };
     line('0', txtEl('nur vorhandene: ' + desc(S.opt.base)));
@@ -502,7 +505,7 @@ self.onmessage = (e) => {
     for (let n = 1; n <= S.opt.nmax; n++) {
       const r = S.opt.rows[n - 1];
       if (!r) { line(n, txtEl(S.opt.done ? 'keine weiteren Winkel im Bereich' : 'rechnet …')); continue; }
-      if (r.cov === 0) { line(n, txtEl('deckt nichts ab')); prev = r; continue; }
+      if (r.cov === 0) { line(n, txtEl(none)); prev = r; continue; }
       const better = !prev || prev.cov === 0 || Math.floor(r.cov * 100) > Math.floor(prev.cov * 100) || (Math.floor(r.cov * 100) === Math.floor(prev.cov * 100) && Math.round(r.mean * 10) < Math.round(prev.mean * 10));
       if (!better) { line(n, txtEl('keine weitere Verbesserung')); continue; }
       const b = document.createElement('button'); b.type = 'button'; b.className = 'vbtn';
@@ -668,7 +671,7 @@ self.onmessage = (e) => {
       // graue Paare nur, wenn keins in die eingestellte Breite passt (Simon, 05.12.2026)
       const R = S.tlo, rows = pairRows(R), fit = rows.filter((r) => !r.off);
       const bwT = S.bmin === S.bmax ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
-      $('scen-hint').textContent = fit.length || !rows.length ? `Fräserpaare für R ${fmt(R)} mm bei ${bwT}` : `kein Paar passt bei ${bwT}, grau mit anderer Breite`;
+      $('scen-hint').textContent = !rows.length ? '' : fit.length ? `Fräserpaare für R ${fmt(R)} mm bei ${bwT}` : `kein Paar passt bei ${bwT}, grau mit anderer Breite`;
       cells = (fit.length ? fit : rows).map((r) => geo({
         R, p: r.p, grey: !!r.off, lab: fmt(R), w: KV.wall(r.p.hi, r.p.lo, r.bx),
         right: `Lamelle ${mm1(r.b)} mm`,
@@ -734,7 +737,7 @@ self.onmessage = (e) => {
   for (const b of bars) b.addEventListener('click', () => { collapsed = !collapsed; try { localStorage.setItem('kv-collapsed', collapsed ? '1' : '0'); } catch (e) { /* egal */ } applyCollapse(); });
   const renderSum = () => {
     const ex = KV.uniq(S.exist).map(fd).join(' '), ad = KV.uniq(S.added).map((c) => '+' + fd(c)).join(' ');
-    const bw = S.bmin === S.bmax ? fw(S.bmin) : `${fw(S.bmin)}–${fw(S.bmax)}`, rt = S.tlo === S.thi ? fmt(S.tlo) : `${fmt(S.tlo)}–${fmt(S.thi)}`;
+    const bw = S.bmin === S.bmax ? fw(S.bmin) : `${fw(S.bmin)} – ${fw(S.bmax)}`, rt = S.tlo === S.thi ? fmt(S.tlo) : `${fmt(S.tlo)} – ${fmt(S.thi)}`;
     $('ctrl-sum').textContent = `R ${rt} · ${bw} mm · ${ex}${ad ? ' ' + ad : ''}`;
   };
   applyCollapse();
@@ -742,18 +745,37 @@ self.onmessage = (e) => {
   // ---------- Alles ----------
   // Hinweis über der Abdeckung, wenn das Ziel mit den gewählten Fräsern und Breiten nicht (ganz) erreichbar ist
   const renderReach = (uAll) => {
-    const box = $('reach');
-    if (KV.covers(uAll, S.tlo, S.thi)) { box.hidden = true; return; }
-    let part = 0;
-    for (const [a, b] of uAll) { const o = Math.min(b, S.thi) - Math.max(a, S.tlo); if (o > 0) part += o; }
-    const pct = S.thi > S.tlo ? Math.floor(part / (S.thi - S.tlo) * 100) : 0;
-    const tl = S.tlo === S.thi ? `Ziel R ${fmt(S.tlo)} mm` : `Ziel R ${fmt(S.tlo)} – ${fmt(S.thi)} mm`;
-    const bw = S.bmin === S.bmax ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
+    const box = $('reach'), single = S.tlo === S.thi, oneW = S.bmin === S.bmax;
+    const tl = single ? `Ziel R ${fmt(S.tlo)} mm` : `Ziel R ${fmt(S.tlo)} – ${fmt(S.thi)} mm`;
+    const bw = oneW ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
     const mit = S.added.length ? 'mit den vorhandenen Fräsern und den Ergänzungen' : 'mit den vorhandenen Fräsern';
-    const m = document.createElement('span'); m.textContent = `${tl} ist ${mit} bei ${bw} Lamelle ${pct > 0 ? `zu ${pct} % erreichbar.` : 'nicht erreichbar.'} `;
-    const h = document.createElement('span'); h.className = 'mu'; h.textContent = S.added.length ? '„Optimieren“ sucht bessere Ergänzungen.' : '„Optimieren“ schlägt Ergänzungen vor.';
-    box.replaceChildren(m, h); box.hidden = false;
+    let msg, opt = true;
+    if (single) {
+      // dieselbe Toleranz wie die Szenarien (nötige Breite auf 0,1 mm)
+      if (pairRows(S.tlo).some((r) => !r.off)) { box.hidden = true; return; }
+      msg = `${tl} ist ${mit} bei ${bw} Lamelle nicht erreichbar.`;
+      if (oneW) { msg += ' Die Szenarien zeigen, welche Breite nötig wäre.'; opt = false; }
+    } else if (oneW) {
+      // eine einzelne Breite gibt je Paar nur einen Radius; einen Bereich deckt nur eine Breitenspanne ab
+      const n = uAll.filter(([a]) => a >= S.tlo - 1e-6 && a <= S.thi + 1e-6).length;
+      msg = `Bei einer einzelnen Lamellenbreite gibt jedes Fräserpaar genau einen Radius; ${n === 0 ? 'keiner liegt' : n === 1 ? 'einer davon liegt' : `${n} davon liegen`} im ${tl}. Einen Bereich deckt nur eine Breitenspanne ab.`;
+      opt = false;
+    } else {
+      if (KV.covers(uAll, S.tlo, S.thi)) { box.hidden = true; return; }
+      let part = 0;
+      for (const [a, b] of uAll) { const o = Math.min(b, S.thi) - Math.max(a, S.tlo); if (o > 0) part += o; }
+      const q = part / (S.thi - S.tlo), pct = Math.floor(q * 100);
+      msg = `${tl} ist ${mit} bei ${bw} Lamelle ${pct >= 1 ? `zu ${pct} % erreichbar.` : q > 0 ? 'zu unter 1 % erreichbar.' : 'nicht erreichbar.'}`;
+    }
+    const m = document.createElement('span'); m.textContent = msg + ' ';
+    const parts = [m];
+    // der Verweis auf Optimieren entfällt, sobald eine Optimierung da ist
+    if (opt && !S.opt) { const h = document.createElement('span'); h.className = 'mu'; h.textContent = S.added.length ? '„Optimieren“ sucht bessere Ergänzungen.' : '„Optimieren“ schlägt Ergänzungen vor.'; parts.push(h); }
+    box.replaceChildren(...parts); box.hidden = false;
   };
+  // Marken am Zielradius-Regler an ihrer logarithmischen Lage
+  const tt = $('t-ticks');
+  tt.replaceChildren(...[30, 100, 300, 1000, 5000].map((v) => { const e = document.createElement('span'); e.textContent = v === 5000 ? '5 000 mm' : fmt(v); e.style.left = `calc(var(--off) + (100% - 2 * var(--off)) * ${RS.toT(v)})`; e.className = v === 30 ? 'first' : v === 5000 ? 'last' : ''; return e; }));
   let lastAx = null;
   const renderAll = () => {
     renderSum();

@@ -107,9 +107,13 @@ h2 { position: relative; }
 .x { background: none; border: 0; color: var(--mu); font-size: 14px; cursor: pointer; padding: 2px 4px; line-height: 1; }
 .x:hover, .x:focus-visible { color: var(--fg); }
 .x { padding: 6px 8px; margin: -6px -4px; }
-.undo { padding-block: 6px 2px; font-size: 12px; color: var(--mu); }
+.undo { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 14px; background: var(--bubble); border: 1px solid var(--rule); padding: 0 6px 0 16px; font-size: 13px; color: var(--fg); white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .6); }
 .undo[hidden] { display: none; }
-.ulink { background: none; border: 0; padding: 4px 2px; color: var(--fg); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ulink { background: none; border: 0; min-height: 44px; padding: 0 10px; color: var(--fg); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ticks.abs { position: relative; display: block; height: 14px; --off: 12px; }
+.ticks.abs span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.ticks.abs span.first { transform: translateX(calc(-1 * var(--off))); }
+.ticks.abs span.last { left: auto !important; right: 0; transform: none; }
 .reach { font-size: 12px; line-height: 1.45; margin: -4px 0 12px; max-width: 70ch; }
 .reach[hidden] { display: none; }
 .reach .mu { color: var(--mu); }
@@ -212,7 +216,8 @@ h2 { position: relative; }
   .layout { grid-template-columns: minmax(380px, 440px) 1fr; gap: 0 64px; }
 }
 @media (pointer: coarse) {
-  .x { padding: 11px 10px; margin: -11px -6px; }
+  .x { padding: 6px 10px; margin: -6px -6px; }
+  .ctrl .chips { row-gap: 10px; }
   .stp { width: 34px; height: 34px; }
 }
 </style>
@@ -248,7 +253,6 @@ h2 { position: relative; }
           <div class="lbl">Ergänzung <span class="info" tabindex="0">i<span class="tip">Fräser, die man anschaffen würde, im eingestellten Raster. Alles, was erst durch sie möglich wird, ist schraffiert. Von Hand eintragen oder aus der Optimierung übernehmen.</span></span></div>
           <div class="chips" id="chips-add"></div>
         </div>
-        <div class="undo" id="undo" hidden aria-live="polite"></div>
         <div class="ctl">
           <div class="top">
             <div class="lbl">Winkel neu <span class="info" tabindex="0">i<span class="tip">Bereich der Flankenwinkel, in dem Optimieren nach neuen Fräsern sucht. Vorhandene Fräser und Ergänzungen von Hand sind davon nicht betroffen.</span></span></div>
@@ -271,7 +275,7 @@ h2 { position: relative; }
             <input type="range" class="lo" id="t-lo" min="0" max="1000" step="any" value="0" aria-label="Zielradius von">
             <input type="range" class="hi" id="t-hi" min="0" max="1000" step="any" value="0" aria-label="Zielradius bis">
           </div>
-          <div class="ticks"><span>30</span><span>5 000 mm</span></div>
+          <div class="ticks abs" id="t-ticks"></div>
           <div class="askrow">
             <span class="raster"><span class="lbl">Raster <span class="info" tabindex="0">i<span class="tip">Abstufung, in der es neue Fräser gibt. Feineres Raster erlaubt kleinere Knicke und damit größere Radien. Vorhandene Fräser sind davon nicht betroffen.</span></span></span><button class="stp" id="st-m" type="button" aria-label="Raster feiner">−</button><span class="val" id="st-v">0,5°</span><button class="stp" id="st-p" type="button" aria-label="Raster gröber">+</button></span>
             <span class="raster"><span class="lbl">Bis <span class="info" tabindex="0">i<span class="tip">„Optimieren“ sucht für jede Anzahl zusätzlicher Fräser, von 1 bis zum eingestellten Wert, die Kombination, die den Zielradius möglichst vollständig abdeckt und dabei im Mittel die schmalsten Lamellen braucht. Ausgewertet an 81 gleichmäßig verteilten Radien im Ziel, die Ränder eingeschlossen. Ø ist die mittlere, max die breiteste nötige Lamelle. Ab vier Fräsern und bei feinem Raster sucht er mit Vorauswahl. Erreicht auch die größte Anzahl das Ziel nicht ganz, zeigt er die kleinste Lamellenbreite bis 60 mm, mit der es ginge.</span></span></span><button class="stp" id="n-m" type="button" aria-label="weniger Fräser">−</button><span class="val" id="n-v">3</span><button class="stp" id="n-p" type="button" aria-label="mehr Fräser">+</button><span class="lbl" style="margin-left:4px">Fräser</span></span>
@@ -296,6 +300,7 @@ h2 { position: relative; }
       </section>
     </div>
   </div>
+  <div class="undo" id="undo" hidden role="status" aria-live="polite"></div>
 </main>
 
 <script>
