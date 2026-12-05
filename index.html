@@ -1079,7 +1079,7 @@ self.onmessage = (e) => {
     if (S.tlo === S.thi) ln(gTarget, X(S.tlo), top - 22, X(S.tlo), yax - 8, C.fg, 1, { 'stroke-dasharray': '3 4' });
     else el('rect', { x: X(S.tlo).toFixed(1), y: top - 22, width: Math.max(X(S.thi) - X(S.tlo), 1).toFixed(1), height: yax - top + 14, fill: '#FFFFFF', 'fill-opacity': 0.04, stroke: C.mu, 'stroke-width': 0.8, 'stroke-dasharray': '3 4' }, gTarget);
     // am rechten Rand links neben die Linie
-    if (X(S.tlo) > x1 - 40) txt(gTarget, X(S.tlo) - 6, top - 28, 'Ziel', 11, C.mu, 'end'); else txt(gTarget, X(S.tlo) + 6, top - 28, 'Ziel', 11, C.mu);
+    if (S.tlo === S.thi && X(S.tlo) > x1 - 40) txt(gTarget, X(S.tlo) - 6, top - 28, 'Ziel', 11, C.mu, 'end'); else txt(gTarget, X(S.tlo) + 6, top - 28, 'Ziel', 11, C.mu);
     for (let t = 0; t <= ax.max; t += ax.step) {
       ln(gGrid, X(t), top - 16, X(t), yax, C.grid, 1);
       const anchor = t === 0 && !wide ? 'start' : t === ax.max ? 'end' : 'middle';
@@ -1150,9 +1150,9 @@ self.onmessage = (e) => {
         const off = c.grey, i = cells.indexOf(c);
         const cell = document.createElement('div'); cell.className = 'cell' + (off ? ' off' : '');
         const cx = (c.minX + c.maxX) / 2;
-        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': `R ${c.lab}, ${c.sub}` + (c.right ? `, ${c.right}` : '') });
+        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': single ? `R ${c.lab}, ${c.sub}, ${c.right}` : (c.p ? `R ${c.lab} mit ${c.sub}, ${c.right}` : `R ${c.lab}, nicht abbildbar`) });
         const defs = el('defs', {}, s);
-        const hid = 'hS' + i;
+        const hid = 'hS' + r0 + '_' + i;
         hatchDef(defs, hid, 4.4, 2.2);
         const ca = off ? '#3A3A38' : rcol(c.R), cb = off ? '#303030' : darker(ca, 0.8);
         for (const k of ['backA', 'backB']) el('polygon', { points: pts(c.w[k]), fill: off ? '#262625' : C.back }, s);
@@ -1173,7 +1173,7 @@ self.onmessage = (e) => {
       }
     }
     if (!cells.length) {
-      const m = document.createElement('div'); m.className = 'msg'; m.style.gridColumn = '1 / -1';
+      const m = document.createElement('div'); m.className = 'msg'; if (single) m.style.gridColumn = '1 / -1';
       m.textContent = single && KV.pairs([...S.exist, ...S.added]).length ? `R ${fmt(S.tlo)} mm ist mit diesen Fräsern auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.` : 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°.';
       box.appendChild(m);
     }
