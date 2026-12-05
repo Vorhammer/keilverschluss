@@ -80,8 +80,8 @@
 
   // ---------- Vorgaben ----------
   // Füllung zwischen den Griffmitten; die Griffmitte liegt um eine halbe Griffbreite (--off) vom Rand eingerückt
-  const setFill = (f, t0, t1) => { f.style.left = `calc(var(--off) + (100% - 2 * var(--off)) * ${t0})`; f.style.width = `calc((100% - 2 * var(--off)) * ${t1 - t0})`; };
-  // Doppelregler: Das Ziehen übernimmt die Seite selbst, damit der Wert beim Anfassen nicht springt (der sichtbare Halbkreis liegt
+  const setFill = (f, t0, t1) => { f.parentElement.style.setProperty('--t0', t0); f.parentElement.classList.toggle('same', t0 === t1); f.style.left = `calc(var(--off) + (100% - 2 * var(--off)) * ${t0})`; f.style.width = `calc((100% - 2 * var(--off)) * ${t1 - t0})`; };
+  // Doppelregler: Das Ziehen übernimmt die Seite selbst, damit der Wert beim Anfassen nicht springt (die sichtbare Pillenhälfte liegt
   // neben der Griffmitte des Browser-Reglers). Angefasst wird der nächste Griff; liegen beide auf einem Wert, entscheidet die Seite
   // des Punkts. Mit Finger oder Stift beginnt das Ziehen erst bei einer waagrechten Bewegung, damit senkrechtes Scrollen nichts
   // verstellt; ein Tippen auf die Spur setzt den Griff dorthin. Werte ändern sich erst ab 3 px Weg und rasten in Zugrichtung ein,
@@ -91,7 +91,6 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) { kbd = true; document.documentElement.classList.add('kbd'); } }, true);
   document.addEventListener('pointerdown', () => { kbd = false; document.documentElement.classList.remove('kbd'); }, true);
   const dualCtl = (lo, hi, st, onMove, cur, setBoth) => {
-    const g = { active: false, same: false };
     const box = lo.parentElement, mn = +lo.min, mx = +lo.max;
     const clamp = (v) => Math.min(Math.max(v, mn), mx);
     const pos = (v, r, o) => r.left + o + (r.width - 2 * o) * (v - mn) / (mx - mn);
@@ -101,11 +100,14 @@
     const apply = (e, jump) => {
       const { r, o } = d, raw = mn + Math.min(Math.max((e.clientX - (jump ? 0 : d.dx) - r.left - o) / (r.width - 2 * o), 0), 1) * (mx - mn);
       const c = cur(d.which), v = jump ? r1(clamp(Math.round(raw / st) * st)) : toward(raw, c);
+      // aus einem Punkt: die erste Bewegung entscheidet; nach innen wandert der Punkt für die ganze Geste als Einheit
+      if (d.point && !d.mode && v !== c) d.mode = (d.which === 'lo') === (v > c) ? 'move' : 'open';
+      if (d.mode === 'move') { if (v !== cur('lo') || v !== cur('hi')) setBoth(v, v); return; }
       if (v === c) return;
-      d.inp.value = v; onMove(d.which, v, g);
+      d.inp.value = v; onMove(d.which, v);
     };
     const begin = () => {
-      d.started = true; g.active = true; g.same = cur('lo') === cur('hi');
+      d.started = true; d.point = cur('lo') === cur('hi');
       try { box.setPointerCapture(d.id); } catch (err) { /* egal */ }
       d.inp.focus({ preventScroll: true });
     };
@@ -135,30 +137,30 @@
       if (!d || e.pointerId !== d.id) return;
       // Tippen ohne Bewegung auf die Spur: Griff dorthin
       if (!d.started && !d.grab) { begin(); apply(e, true); }
-      d = null; g.active = false;
+      d = null;
     });
     box.addEventListener('pointercancel', (e) => {
       if (!d || e.pointerId !== d.id) return;
       // abgebrochen (etwa weil der Browser doch scrollt): Ausgangswerte wiederherstellen
       if (d.started && (cur('lo') !== d.start[0] || cur('hi') !== d.start[1])) setBoth(d.start[0], d.start[1]);
-      d = null; g.active = false;
+      d = null;
     });
     for (const [inp, which] of [[lo, 'lo'], [hi, 'hi']]) {
       inp.addEventListener('keydown', (e) => {
         const k0 = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
         const endv = e.key === 'Home' ? mn : e.key === 'End' ? mx : null;
         if (k0 === undefined && endv === null) return;
-        e.preventDefault(); g.active = true; g.same = cur('lo') === cur('hi');
+        e.preventDefault();
         const q = cur(which) / st, k = k0 > 0 ? Math.floor(q + 1e-9) + k0 : Math.ceil(q - 1e-9) + k0;
         const v = endv !== null ? endv : r1(clamp(k * st));
-        inp.value = v; onMove(which, v, g); g.active = false;
+        inp.value = v; onMove(which, v);
       });
       // Änderungen von Hilfstechnik (Bildschirmleser) in ihrer Richtung zum nächsten Rasterpunkt
       inp.addEventListener('input', () => {
         if (d) return;
         const raw = +inp.value, c = cur(which);
         const v = r1(clamp(raw > c ? Math.ceil(raw / st - 1e-9) * st : raw < c ? Math.floor(raw / st + 1e-9) * st : c));
-        inp.value = v; g.active = false; if (v !== c) onMove(which, v, g);
+        inp.value = v; if (v !== c) onMove(which, v);
       });
     }
   };
@@ -173,7 +175,7 @@
     const f = $('bw-fill');
     setFill(f, (S.bmin - lo) / (hi - lo), (S.bmax - lo) / (hi - lo));
   };
-  const onWidth = (which, v, g) => {
+  const onWidth = (which, v) => {
     let a = which === 'lo' ? v : S.bmin, b = which === 'hi' ? v : S.bmax;
     // kreuzt der gezogene Griff den anderen, schiebt er ihn mit; aus einem Punkt heißt das: nach außen öffnet, nach innen verschiebt
     if (a > b) { if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
@@ -292,7 +294,7 @@
     tv.setAttribute('aria-label', `Zielradius ${tv.textContent}, antippen zum Eintippen`);
     setFill($('t-fill'), (S.tlo - mn) / (mx - mn), (S.thi - mn) / (mx - mn));
   };
-  const onTarget = (which, v, g) => {
+  const onTarget = (which, v) => {
     let lo = which === 'lo' ? v : S.tlo, hi = which === 'hi' ? v : S.thi;
     if (lo > hi) { if (which === 'lo') hi = lo; else lo = hi; tLo.value = lo; tHi.value = hi; }
     S.tlo = lo; S.thi = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll();
