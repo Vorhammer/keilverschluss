@@ -436,7 +436,8 @@ self.onmessage = (e) => {
     // Ziel
     if (S.tlo === S.thi) ln(gTarget, X(S.tlo), top - 22, X(S.tlo), yax - 8, C.fg, 1, { 'stroke-dasharray': '3 4' });
     else el('rect', { x: X(S.tlo).toFixed(1), y: top - 22, width: Math.max(X(S.thi) - X(S.tlo), 1).toFixed(1), height: yax - top + 14, fill: '#FFFFFF', 'fill-opacity': 0.04, stroke: C.mu, 'stroke-width': 0.8, 'stroke-dasharray': '3 4' }, gTarget);
-    txt(gTarget, X(S.tlo) + 6, top - 28, 'Ziel', 11, C.mu);
+    // am rechten Rand links neben die Linie
+    if (X(S.tlo) > x1 - 40) txt(gTarget, X(S.tlo) - 6, top - 28, 'Ziel', 11, C.mu, 'end'); else txt(gTarget, X(S.tlo) + 6, top - 28, 'Ziel', 11, C.mu);
     for (let t = 0; t <= ax.max; t += ax.step) {
       ln(gGrid, X(t), top - 16, X(t), yax, C.grid, 1);
       const anchor = t === 0 && !wide ? 'start' : t === ax.max ? 'end' : 'middle';
@@ -449,98 +450,91 @@ self.onmessage = (e) => {
   };
 
   // ---------- Paare für einen einzelnen Zielradius ----------
-  // je Paar genau eine nötige Lamellenbreite; außerhalb der eingestellten Breite grau mit Abstand, bis 60 mm
+  // je Paar genau eine nötige Lamellenbreite; außerhalb der eingestellten Breite mit Abstand, bis 60 mm
   const BABS = [20, 60];
-  const renderRList = () => {
-    const box = $('rlist');
-    box.replaceChildren();
-    box.hidden = S.tlo !== S.thi;
-    if (box.hidden) return;
-    const R = S.tlo, ex = new Set(KV.uniq(S.exist)), rows = [];
+  const pairRows = (R) => {
+    const ex = new Set(KV.uniq(S.exist)), rows = [];
     for (const p of KV.pairs([...S.exist, ...S.added])) {
+      const bx = KV.bneed(R, p.hi, p.lo);
       // erst auf 0,1 mm runden, dann einstufen, damit Breite und Abstand zusammenpassen
-      const b = Math.round(KV.bneed(R, p.hi, p.lo) * 10) / 10;
+      const b = Math.round(bx * 10) / 10;
       if (b < KV.bLow(BABS[0], p.hi, p.lo) - 0.05 || b > BABS[1] + 1e-9) continue;
       const lo = KV.bLow(S.bmin, p.hi, p.lo);
       const off = b < lo - 0.05 ? Math.round((b - lo) * 10) / 10 : b > S.bmax + 1e-9 ? Math.round((b - S.bmax) * 10) / 10 : 0;
-      rows.push({ p, b, off, isNew: !(ex.has(p.hi) && ex.has(p.lo)) });
+      p.isNew = !(ex.has(p.hi) && ex.has(p.lo));
+      rows.push({ p, b, bx, off });
     }
-    rows.sort((x, y) => (!!x.off - !!y.off) || (x.off ? Math.abs(x.off) - Math.abs(y.off) : x.b - y.b));
-    const nIn = rows.filter((r) => !r.off).length;
-    const bw = S.bmin === S.bmax ? `${S.bmin} mm` : `${S.bmin} – ${S.bmax} mm`;
-    const head = document.createElement('div'); head.className = 'rhead small';
-    head.textContent = !rows.length ? `R ${fmt(R)} mm ist mit diesen Fräsern auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.`
-      : nIn ? `R ${fmt(R)} mm: Fräserpaare und nötige Lamellenbreite` + (nIn < rows.length ? `, grau außerhalb von ${bw}` : '')
-      : `R ${fmt(R)} mm: kein Paar mit ${bw} Lamelle, grau mit Abstand dazu`;
-    box.appendChild(head);
-    const mm = (v) => v.toFixed(1).replace('.', ',');
-    for (const r of rows) {
-      const row = document.createElement('div'); row.className = 'rrow' + (r.off ? ' out' : '');
-      const a = document.createElement('span'); a.className = 'rp'; a.appendChild(swatch(C.mu, r.isNew));
-      const t = document.createElement('span'); t.textContent = `${fd(r.p.hi)} / ${fd(r.p.lo)}`; a.appendChild(t); row.appendChild(a);
-      const w = document.createElement('span'); w.className = 'rw'; w.textContent = `${mm(r.b)} mm`; row.appendChild(w);
-      const o = document.createElement('span'); o.className = 'ro';
-      if (r.off) o.textContent = `(${r.off > 0 ? '+' : '−'}${mm(Math.abs(r.off))})`;
-      row.appendChild(o);
-      row.title = r.isNew ? 'braucht eine Ergänzung' : 'mit vorhandenen Fräsern';
-      box.appendChild(row);
-    }
+    return rows.sort((x, y) => (!!x.off - !!y.off) || (x.off ? Math.abs(x.off) - Math.abs(y.off) : x.b - y.b));
   };
 
   // ---------- Szenarien ----------
+  const mm1 = (v) => v.toFixed(1).replace('.', ',');
   const renderScenarios = (grs, uAll) => {
     const box = $('scen');
     box.replaceChildren();
-    const radii = KV.scenarioRadii(uAll, 12, S.bmin === S.bmax), rlab = fmtAll(radii);
-    const cells = radii.map((R) => {
-      const hit = KV.best(R, grs, S.bmin, S.bmax);
-      let w, b, g = null, p = null;
-      if (hit) {
-        g = hit.g; b = hit.b; p = hit.p;
-        w = KV.wall(p.hi, p.lo, b);
-      } else {
+    const single = S.tlo === S.thi;
+    $('scen-hint').textContent = single ? `alle Fräserpaare für R ${fmt(S.tlo)} mm` : 'je Radius die schmalste Lamelle';
+    const geo = (c) => {
+      const all = [...c.w.lams.flatMap((l) => l.poly), ...c.w.backA, ...c.w.backB];
+      const xs = all.map((p) => -p[0]), ys = all.map((p) => p[1]);
+      return Object.assign(c, { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) });
+    };
+    let cells;
+    if (single) {
+      // einzelner Zielradius: je Paar eine Zelle mit diesem Radius; außerhalb der eingestellten Breite grau mit Abstand
+      const R = S.tlo;
+      cells = pairRows(R).map((r) => geo({
+        R, p: r.p, grey: !!r.off, lab: fmt(R), w: KV.wall(r.p.hi, r.p.lo, r.bx),
+        right: `Lamelle ${mm1(r.b)} mm`,
+        sub: `${fd(r.p.hi)} / ${fd(r.p.lo)}` + (r.off ? ` · ${mm1(Math.abs(r.off))} mm ${r.off > 0 ? 'breiter' : 'schmaler'} als eingestellt` : ''),
+      }));
+    } else {
+      const radii = KV.scenarioRadii(uAll, 12, S.bmin === S.bmax), rlab = fmtAll(radii);
+      cells = radii.map((R, i) => {
+        const hit = KV.best(R, grs, S.bmin, S.bmax);
+        if (hit) return geo({ R, p: hit.p, grey: false, lab: rlab[i], w: KV.wall(hit.p.hi, hit.p.lo, hit.b), right: `Lamelle ${Math.ceil(hit.b - 1e-6)} mm`, sub: `${fd(hit.p.hi)} / ${fd(hit.p.lo)}` });
         // gedachte Wand mit schmalster Lamelle bei 15°, nur grau
         const bm = KV.bmid(S.bmin, 15, 15);
         const dd = 2 * Math.asin(Math.min(bm / (2 * R), 1)) * 180 / Math.PI;
-        w = KV.wall(15, 15 - dd, S.bmin);
-      }
-      const all = [...w.lams.flatMap((l) => l.poly), ...w.backA, ...w.backB];
-      const xs = all.map((p) => -p[0]), ys = all.map((p) => p[1]);
-      return { R, b, g, p, w, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
-    });
+        return geo({ R, p: null, grey: true, lab: rlab[i], w: KV.wall(15, 15 - dd, S.bmin), right: '', sub: 'nicht abbildbar' });
+      });
+    }
     const cols = getComputedStyle(box).gridTemplateColumns.split(' ').length || 2;
     const VW = Math.max(220, ...cells.map((c) => c.maxX - c.minX + 8)), PAD = 4;
     for (let r0 = 0; r0 < cells.length; r0 += cols) {
       const row = cells.slice(r0, r0 + cols);
       const hmax = Math.max(...row.map((c) => c.maxY - c.minY)) + 2 * PAD;
       for (const c of row) {
-        const off = !c.g;
-        const lab = rlab[cells.indexOf(c)];
+        const off = c.grey, i = cells.indexOf(c);
         const cell = document.createElement('div'); cell.className = 'cell' + (off ? ' off' : '');
         const cx = (c.minX + c.maxX) / 2;
-        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': off ? `R ${lab}, nicht abbildbar` : `R ${lab} mit ${fd(c.p.hi)} / ${fd(c.p.lo)}, Lamelle ${Math.ceil(c.b - 1e-6)} mm` });
+        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': `R ${c.lab}, ${c.sub}` + (c.right ? `, ${c.right}` : '') });
         const defs = el('defs', {}, s);
-        hatchDef(defs, 'hS' + r0 + '_' + cells.indexOf(c), 4.4, 2.2);
-        const hid = 'hS' + r0 + '_' + cells.indexOf(c);
+        const hid = 'hS' + i;
+        hatchDef(defs, hid, 4.4, 2.2);
         const ca = off ? '#3A3A38' : rcol(c.R), cb = off ? '#303030' : darker(ca, 0.8);
         for (const k of ['backA', 'backB']) el('polygon', { points: pts(c.w[k]), fill: off ? '#262625' : C.back }, s);
         for (const l of c.w.lams) {
           el('polygon', { points: pts(l.poly), fill: l.kind === 'A' ? ca : cb, stroke: C.bg, 'stroke-width': 0.8, 'vector-effect': 'non-scaling-stroke' }, s);
-          if (!off && c.p.isNew) el('polygon', { points: pts(l.poly), fill: `url(#${hid})` }, s);
+          if (c.p && c.p.isNew) el('polygon', { points: pts(l.poly), fill: `url(#${hid})` }, s);
         }
         cell.appendChild(s);
         const t = document.createElement('div');
         const head = document.createElement('div'); head.className = 'head';
-        const r = document.createElement('span'); r.className = 'r'; r.textContent = 'R\u00A0' + lab; head.appendChild(r);
-        if (!off) { const b = document.createElement('span'); b.className = 'small num'; b.textContent = `Lamelle ${Math.ceil(c.b - 1e-6)} mm`; head.appendChild(b); }
+        const r = document.createElement('span'); r.className = 'r'; r.textContent = 'R ' + c.lab; head.appendChild(r);
+        if (c.right) { const b = document.createElement('span'); b.className = 'small num'; b.textContent = c.right; head.appendChild(b); }
         t.appendChild(head);
-        const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = off ? 'nicht abbildbar' : `${fd(c.p.hi)} / ${fd(c.p.lo)}`;
+        const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = c.sub;
         t.appendChild(sub);
         cell.appendChild(t);
         box.appendChild(cell);
       }
     }
-    if (!cells.length) { const m = document.createElement('div'); m.className = 'msg'; m.textContent = 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°.'; box.appendChild(m); }
+    if (!cells.length) {
+      const m = document.createElement('div'); m.className = 'msg'; m.style.gridColumn = '1 / -1';
+      m.textContent = single && KV.pairs([...S.exist, ...S.added]).length ? `R ${fmt(S.tlo)} mm ist mit diesen Fräsern auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.` : 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°.';
+      box.appendChild(m);
+    }
   };
 
   // ---------- Steuerung einklappen (Handy) ----------
@@ -570,7 +564,6 @@ self.onmessage = (e) => {
     const ax = axisMax(uAll, $('chart').clientWidth >= 620 ? 7 : 5);
     renderOpt();
     renderChart(grs, uAll, uEx, ax);
-    renderRList();
     renderScenarios(grs, uAll);
   };
 

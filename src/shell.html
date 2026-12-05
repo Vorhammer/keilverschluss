@@ -99,17 +99,6 @@ h2 { position: relative; }
 .orow > .small:first-child { width: 12px; text-align: right; }
 .ctrl .askrow + .askrow { margin-top: 6px; }
 
-/* Paare für einen einzelnen Zielradius */
-.rlist { display: grid; grid-template-columns: max-content max-content 1fr; gap: 6px 20px; margin-top: 4px; font-variant-numeric: tabular-nums; }
-.rlist[hidden] { display: none; }
-.rlist .rhead { grid-column: 1 / -1; margin-bottom: 2px; }
-.rrow { display: contents; font-size: 13px; }
-.rrow .rp { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.rrow .rp .sw { width: 11px; height: 11px; }
-.rrow .rw { text-align: right; white-space: nowrap; }
-.rrow .ro { color: var(--mu); white-space: nowrap; }
-.rrow.out .rp, .rrow.out .rw { color: var(--mu); }
-
 /* Ergebnis */
 .chart svg { display: block; max-width: none; }
 .scen { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 16px; }
@@ -226,7 +215,7 @@ h2 { position: relative; }
         </div>
         <div class="ctl">
           <div class="top">
-            <div class="lbl">Zielradius <span class="info" tabindex="0">i<span class="tip">Der Radiusbereich, den die Optimierung abdecken soll. Er erscheint im Abdeckungsdiagramm als gestricheltes Feld. Beide Griffe zusammengeschoben heißt ein einzelner Radius; unter der Abdeckung stehen dann alle Fräserpaare, die ihn erreichen, mit der nötigen Lamellenbreite.</span></span></div>
+            <div class="lbl">Zielradius <span class="info" tabindex="0">i<span class="tip">Der Radiusbereich, den die Optimierung abdecken soll. Er erscheint im Abdeckungsdiagramm als gestricheltes Feld. Beide Griffe zusammengeschoben heißt ein einzelner Radius; die Szenarien zeigen dann alle Fräserpaare, die ihn erreichen, mit der nötigen Lamellenbreite.</span></span></div>
             <div class="val" id="t-val">R 1 000 – 2 000 mm</div>
           </div>
           <div class="dual">
@@ -250,11 +239,10 @@ h2 { position: relative; }
       <section id="s-abdeckung">
         <h2>Abdeckung <span class="info" tabindex="0">i<span class="tip">Welche Radien auf der Mittelachse erreichbar sind. Jede Bahn ist ein Knick (ein oder mehrere Fräserpaare) über die ganze Lamellenbreite. Ein Paar zählt nur, wenn der größere Flankenwinkel mindestens 10° hat, sonst hält der Verbund nicht. Voll gefärbt heißt mit vorhandenen Fräsern, schraffiert erst mit Ergänzung. Das gestrichelte Feld ist der Zielradius, bei einem einzelnen Wert eine Linie. Bei einer einzelnen Lamellenbreite gibt jedes Paar genau einen Radius, gezeigt als Strich.</span></span></h2>
         <div class="chart" id="chart"></div>
-        <div class="rlist" id="rlist" hidden></div>
       </section>
 
       <section id="s-szenarien">
-        <h2>Szenarien <span class="info" tabindex="0">i<span class="tip">Bis zu zwölf runde Radien vom kleinsten bis zum größten abbildbaren, jeweils mit dem Fräserpaar, das die schmalste Lamelle braucht. Liegt ein Paar aus vorhandenen Fräsern höchstens 0,5 mm darüber, wird es vorgezogen. Je Zelle rund 200 mm Wand, alle im selben Maßstab. Grau: mit den gewählten Fräsern nicht abbildbar.</span></span><span class="hint">je Radius die schmalste Lamelle</span></h2>
+        <h2>Szenarien <span class="info" tabindex="0">i<span class="tip">Bis zu zwölf runde Radien vom kleinsten bis zum größten abbildbaren, jeweils mit dem Fräserpaar, das die schmalste Lamelle braucht. Liegt ein Paar aus vorhandenen Fräsern höchstens 0,5 mm darüber, wird es vorgezogen. Je Zelle rund 200 mm Wand, alle im selben Maßstab. Grau: mit den gewählten Fräsern nicht abbildbar. Steht der Zielradius auf einem einzelnen Wert, zeigen die Szenarien stattdessen alle Fräserpaare, die ihn bei 20 bis 60 mm Lamellenbreite erreichen; grau, wenn die nötige Breite außerhalb der eingestellten liegt.</span></span><span class="hint" id="scen-hint">je Radius die schmalste Lamelle</span></h2>
         <div class="scen" id="scen"></div>
       </section>
     </div>
