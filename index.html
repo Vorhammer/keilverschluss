@@ -61,23 +61,28 @@ h2 { position: relative; }
 .dual input[type=range]::-webkit-slider-runnable-track { background: none; }
 .dual input[type=range]::-moz-range-track { background: none; }
 
-/* Griffe als Halbkreise: der untere links, der obere rechts, die flache Kante genau auf dem Wert. Dafür sind die Regler um eine halbe
-   Griffbreite (--off) nach außen verschoben und zeigen nur die innere Hälfte ihres Griffs. Liegen beide auf einem Wert, schließen sich
-   die Hälften zu einem Punkt; die linke öffnet den Bereich nach unten, die rechte nach oben. Die Trefferflächen überlappen nie. */
-.dual { --off: 8px; }
+/* Griffe als halbe Pillen: der untere links, der obere rechts, die gerade Kante genau auf dem Wert. Dafür sind die Regler um eine
+   halbe Griffbreite (--off) nach außen verschoben und zeigen nur die innere Hälfte ihres Griffs. Liegen beide auf einem Wert, ergeben
+   sie eine liegende Pille mit feiner Fuge auf dem Wert. Nach außen ziehen öffnet, nach innen drücken verschiebt. */
+.dual { --off: 12px; }
 .dual input.lo { transform: translateX(calc(-1 * var(--off))); }
 .dual input.hi { transform: translateX(var(--off)); }
-.dual input.lo::-webkit-slider-thumb, .dual input.hi::-webkit-slider-thumb { border-radius: 0; background-color: transparent; background-repeat: no-repeat; background-size: 50% 100%; }
-.dual input.lo::-moz-range-thumb, .dual input.hi::-moz-range-thumb { border-radius: 0; background-color: transparent; background-repeat: no-repeat; background-size: 50% 100%; }
-.dual input.lo::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M8 0A8 8 0 0 0 8 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: right center; }
-.dual input.hi::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M0 0A8 8 0 0 1 0 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: left center; }
-.dual input.lo::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M8 0A8 8 0 0 0 8 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: right center; }
-.dual input.hi::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M0 0A8 8 0 0 1 0 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: left center; }
+.dual input.lo::-webkit-slider-thumb, .dual input.hi::-webkit-slider-thumb { width: 24px; height: 16px; border-radius: 0; background-color: transparent; background-repeat: no-repeat; background-size: 50% 100%; }
+.dual input.lo::-moz-range-thumb, .dual input.hi::-moz-range-thumb { width: 24px; height: 16px; border-radius: 0; background-color: transparent; background-repeat: no-repeat; background-size: 50% 100%; }
+.dual input.lo::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' preserveAspectRatio='none'%3E%3Cpath d='M11.5 0H8A8 8 0 0 0 8 16H11.5z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: right center; }
+.dual input.hi::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0H4A8 8 0 0 1 4 16H0.5z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: left center; }
+.dual input.lo::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' preserveAspectRatio='none'%3E%3Cpath d='M11.5 0H8A8 8 0 0 0 8 16H11.5z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: right center; }
+.dual input.hi::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0H4A8 8 0 0 1 4 16H0.5z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: left center; }
+@media (pointer: coarse) {
+  .dual { --off: 16px; }
+  .dual input.lo::-webkit-slider-thumb, .dual input.hi::-webkit-slider-thumb { width: 32px; height: 22px; }
+  .dual input.lo::-moz-range-thumb, .dual input.hi::-moz-range-thumb { width: 32px; height: 22px; }
+}
 .dual input[type=range]:focus { outline: none; }
-.kbd .dual input.lo:focus::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M8 0A8 8 0 0 0 8 16z' fill='%23EDEDEA'/%3E%3Ccircle cx='5' cy='8' r='1.8' fill='%230B0B0B'/%3E%3C/svg%3E"); }
-.kbd .dual input.hi:focus::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M0 0A8 8 0 0 1 0 16z' fill='%23EDEDEA'/%3E%3Ccircle cx='3' cy='8' r='1.8' fill='%230B0B0B'/%3E%3C/svg%3E"); }
-.kbd .dual input.lo:focus::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M8 0A8 8 0 0 0 8 16z' fill='%23EDEDEA'/%3E%3Ccircle cx='5' cy='8' r='1.8' fill='%230B0B0B'/%3E%3C/svg%3E"); }
-.kbd .dual input.hi:focus::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M0 0A8 8 0 0 1 0 16z' fill='%23EDEDEA'/%3E%3Ccircle cx='3' cy='8' r='1.8' fill='%230B0B0B'/%3E%3C/svg%3E"); }
+.kbd .dual input.lo:focus::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' preserveAspectRatio='none'%3E%3Cpath d='M11.5 0H8A8 8 0 0 0 8 16H11.5z' fill='%23EDEDEA'/%3E%3Ccircle cx='7' cy='8' r='1.8' fill='%230B0B0B'/%3E%3C/svg%3E"); }
+.kbd .dual input.hi:focus::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0H4A8 8 0 0 1 4 16H0.5z' fill='%23EDEDEA'/%3E%3Ccircle cx='5' cy='8' r='1.8' fill='%230B0B0B'/%3E%3C/svg%3E"); }
+.kbd .dual input.lo:focus::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' preserveAspectRatio='none'%3E%3Cpath d='M11.5 0H8A8 8 0 0 0 8 16H11.5z' fill='%23EDEDEA'/%3E%3Ccircle cx='7' cy='8' r='1.8' fill='%230B0B0B'/%3E%3C/svg%3E"); }
+.kbd .dual input.hi:focus::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0H4A8 8 0 0 1 4 16H0.5z' fill='%23EDEDEA'/%3E%3Ccircle cx='5' cy='8' r='1.8' fill='%230B0B0B'/%3E%3C/svg%3E"); }
 /* Zahl zum Antippen und Eintippen */
 .val.edit { cursor: text; text-decoration: underline dotted var(--mu); text-decoration-thickness: 1px; text-underline-offset: 5px; }
 .val.edit.open { text-decoration: none; }
@@ -197,9 +202,6 @@ h2 { position: relative; }
   .layout { grid-template-columns: minmax(380px, 440px) 1fr; gap: 0 64px; }
 }
 @media (pointer: coarse) {
-  .dual { --off: 11px; }
-  .dual input[type=range]::-webkit-slider-thumb { width: 22px; height: 22px; }
-  .dual input[type=range]::-moz-range-thumb { width: 22px; height: 22px; }
   .x { padding: 6px 5px; }
   .stp { width: 34px; height: 34px; }
 }
@@ -755,7 +757,6 @@ const KV = KVF();
   // des Punkts. Mit Finger oder Stift beginnt das Ziehen erst bei einer waagrechten Bewegung, damit senkrechtes Scrollen nichts
   // verstellt; ein Tippen auf die Spur setzt den Griff dorthin. Werte ändern sich erst ab 3 px Weg und rasten in Zugrichtung ein,
   // so bleibt ein eingetippter feiner Wert beim Anfassen stehen. Die Regler-Elemente bleiben für Tastatur und Bildschirmleser.
-  // Ob die Griffe zu Beginn einer Geste auf einem Wert lagen, wird einmal gemerkt, damit Mitschieben nicht abbricht.
   const r1 = (v) => Math.round(v * 10) / 10;
   let kbd = false;
   document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) { kbd = true; document.documentElement.classList.add('kbd'); } }, true);
@@ -832,7 +833,6 @@ const KV = KVF();
       });
     }
   };
-  const gestureSame = (g, same) => { if (!g.active) { g.active = true; g.same = same; } return g.same; };
   const bwLo = $('bw-lo'), bwHi = $('bw-hi');
   bwLo.value = S.bmin; bwHi.value = S.bmax;
   const renderWidth = () => {
@@ -845,10 +845,9 @@ const KV = KVF();
     setFill(f, (S.bmin - lo) / (hi - lo), (S.bmax - lo) / (hi - lo));
   };
   const onWidth = (which, v, g) => {
-    const from = gestureSame(g, S.bmin === S.bmax);
     let a = which === 'lo' ? v : S.bmin, b = which === 'hi' ? v : S.bmax;
-    // aus einem einzelnen Wert öffnet jede Hälfte nur nach außen; sonst schiebt der gezogene Griff den anderen mit
-    if (a > b) { if (from) { if (which === 'lo') a = b; else b = a; } else if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
+    // kreuzt der gezogene Griff den anderen, schiebt er ihn mit; aus einem Punkt heißt das: nach außen öffnet, nach innen verschiebt
+    if (a > b) { if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
     S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll();
   };
   dualCtl(bwLo, bwHi, 1, onWidth, (w) => (w === 'lo' ? S.bmin : S.bmax), (a, b) => { S.bmin = a; S.bmax = b; bwLo.value = a; bwHi.value = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); });
@@ -965,9 +964,8 @@ const KV = KVF();
     setFill($('t-fill'), (S.tlo - mn) / (mx - mn), (S.thi - mn) / (mx - mn));
   };
   const onTarget = (which, v, g) => {
-    const from = gestureSame(g, S.tlo === S.thi);
     let lo = which === 'lo' ? v : S.tlo, hi = which === 'hi' ? v : S.thi;
-    if (lo > hi) { if (from) { if (which === 'lo') lo = hi; else hi = lo; } else if (which === 'lo') hi = lo; else lo = hi; tLo.value = lo; tHi.value = hi; }
+    if (lo > hi) { if (which === 'lo') hi = lo; else lo = hi; tLo.value = lo; tHi.value = hi; }
     S.tlo = lo; S.thi = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll();
   };
   // Direkteingabe: Zahl antippen, ein Wert oder ein Bereich („1500“, „1000-2000“), bestätigen mit Enter oder OK

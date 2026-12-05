@@ -86,7 +86,6 @@
   // des Punkts. Mit Finger oder Stift beginnt das Ziehen erst bei einer waagrechten Bewegung, damit senkrechtes Scrollen nichts
   // verstellt; ein Tippen auf die Spur setzt den Griff dorthin. Werte ändern sich erst ab 3 px Weg und rasten in Zugrichtung ein,
   // so bleibt ein eingetippter feiner Wert beim Anfassen stehen. Die Regler-Elemente bleiben für Tastatur und Bildschirmleser.
-  // Ob die Griffe zu Beginn einer Geste auf einem Wert lagen, wird einmal gemerkt, damit Mitschieben nicht abbricht.
   const r1 = (v) => Math.round(v * 10) / 10;
   let kbd = false;
   document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) { kbd = true; document.documentElement.classList.add('kbd'); } }, true);
@@ -163,7 +162,6 @@
       });
     }
   };
-  const gestureSame = (g, same) => { if (!g.active) { g.active = true; g.same = same; } return g.same; };
   const bwLo = $('bw-lo'), bwHi = $('bw-hi');
   bwLo.value = S.bmin; bwHi.value = S.bmax;
   const renderWidth = () => {
@@ -176,10 +174,9 @@
     setFill(f, (S.bmin - lo) / (hi - lo), (S.bmax - lo) / (hi - lo));
   };
   const onWidth = (which, v, g) => {
-    const from = gestureSame(g, S.bmin === S.bmax);
     let a = which === 'lo' ? v : S.bmin, b = which === 'hi' ? v : S.bmax;
-    // aus einem einzelnen Wert öffnet jede Hälfte nur nach außen; sonst schiebt der gezogene Griff den anderen mit
-    if (a > b) { if (from) { if (which === 'lo') a = b; else b = a; } else if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
+    // kreuzt der gezogene Griff den anderen, schiebt er ihn mit; aus einem Punkt heißt das: nach außen öffnet, nach innen verschiebt
+    if (a > b) { if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
     S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll();
   };
   dualCtl(bwLo, bwHi, 1, onWidth, (w) => (w === 'lo' ? S.bmin : S.bmax), (a, b) => { S.bmin = a; S.bmax = b; bwLo.value = a; bwHi.value = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); });
@@ -296,9 +293,8 @@
     setFill($('t-fill'), (S.tlo - mn) / (mx - mn), (S.thi - mn) / (mx - mn));
   };
   const onTarget = (which, v, g) => {
-    const from = gestureSame(g, S.tlo === S.thi);
     let lo = which === 'lo' ? v : S.tlo, hi = which === 'hi' ? v : S.thi;
-    if (lo > hi) { if (from) { if (which === 'lo') lo = hi; else hi = lo; } else if (which === 'lo') hi = lo; else lo = hi; tLo.value = lo; tHi.value = hi; }
+    if (lo > hi) { if (which === 'lo') hi = lo; else lo = hi; tLo.value = lo; tHi.value = hi; }
     S.tlo = lo; S.thi = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll();
   };
   // Direkteingabe: Zahl antippen, ein Wert oder ein Bereich („1500“, „1000-2000“), bestätigen mit Enter oder OK
