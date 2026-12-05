@@ -61,6 +61,26 @@ h2 { position: relative; }
 .dual input[type=range]::-webkit-slider-runnable-track { background: none; }
 .dual input[type=range]::-moz-range-track { background: none; }
 .dual input:focus-visible::-webkit-slider-thumb { outline: 1px solid var(--fg); outline-offset: 3px; }
+/* Griffe als Halbkreise: der untere links, der obere rechts. Liegen beide auf einem Wert, schließen sie sich zu einem Punkt,
+   dessen linke Hälfte den Bereich nach unten und dessen rechte Hälfte ihn nach oben öffnet. */
+.dual { --off: 8px; }
+.dual.same input.lo { transform: translateX(calc(-1 * var(--off))); }
+.dual.same input.hi { transform: translateX(var(--off)); }
+.dual input.lo::-webkit-slider-thumb, .dual input.hi::-webkit-slider-thumb { border-radius: 0; background-color: transparent; background-repeat: no-repeat; background-size: 50% 100%; }
+.dual input.lo::-moz-range-thumb, .dual input.hi::-moz-range-thumb { border-radius: 0; background-color: transparent; background-repeat: no-repeat; background-size: 50% 100%; }
+.dual input.lo::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M8 0A8 8 0 0 0 8 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: left center; }
+.dual input.hi::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M0 0A8 8 0 0 1 0 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: right center; }
+.dual input.lo::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M8 0A8 8 0 0 0 8 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: left center; }
+.dual input.hi::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M0 0A8 8 0 0 1 0 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: right center; }
+.dual.same input.lo::-webkit-slider-thumb { background-position: right center; }
+.dual.same input.lo::-moz-range-thumb { background-position: right center; }
+.dual.same input.hi::-webkit-slider-thumb { background-position: left center; }
+.dual.same input.hi::-moz-range-thumb { background-position: left center; }
+/* Zahl zum Antippen und Eintippen */
+.val.edit { cursor: text; text-decoration: underline dotted var(--mu); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.val.edit.open { text-decoration: none; }
+.val.edit:focus-visible { outline: 1px solid var(--fg); outline-offset: 3px; }
+.val .addform input.vin { width: 9ch; font-size: inherit; }
 .ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--mu); margin-top: -4px; }
 .detail svg { width: 100%; height: auto; display: block; }
 
@@ -171,6 +191,7 @@ h2 { position: relative; }
   .layout { grid-template-columns: minmax(380px, 440px) 1fr; gap: 0 64px; }
 }
 @media (pointer: coarse) {
+  .dual { --off: 11px; }
   .dual input[type=range]::-webkit-slider-thumb { width: 22px; height: 22px; }
   .dual input[type=range]::-moz-range-thumb { width: 22px; height: 22px; }
   .x { padding: 6px 5px; }
@@ -191,8 +212,8 @@ h2 { position: relative; }
           </div>
           <div class="dual">
             <div class="track"></div><div class="fill" id="bw-fill"></div>
-            <input type="range" id="bw-lo" min="20" max="60" step="1" value="20" aria-label="Lamellenbreite von">
-            <input type="range" id="bw-hi" min="20" max="60" step="1" value="40" aria-label="Lamellenbreite bis">
+            <input type="range" class="lo" id="bw-lo" min="20" max="60" step="1" value="20" aria-label="Lamellenbreite von">
+            <input type="range" class="hi" id="bw-hi" min="20" max="60" step="1" value="40" aria-label="Lamellenbreite bis">
           </div>
           <div class="ticks"><span>20</span><span>60 mm</span></div>
         </div>
@@ -216,8 +237,8 @@ h2 { position: relative; }
           </div>
           <div class="dual">
             <div class="track"></div><div class="fill" id="a-fill"></div>
-            <input type="range" id="a-lo" min="0" max="32" step="0.5" value="10" aria-label="Winkel neuer Fräser von">
-            <input type="range" id="a-hi" min="0" max="32" step="0.5" value="20" aria-label="Winkel neuer Fräser bis">
+            <input type="range" class="lo" id="a-lo" min="0" max="32" step="0.5" value="10" aria-label="Winkel neuer Fräser von">
+            <input type="range" class="hi" id="a-hi" min="0" max="32" step="0.5" value="20" aria-label="Winkel neuer Fräser bis">
           </div>
           <div class="ticks"><span>0°</span><span>32°</span></div>
         </div>
@@ -228,8 +249,8 @@ h2 { position: relative; }
           </div>
           <div class="dual">
             <div class="track"></div><div class="fill" id="t-fill"></div>
-            <input type="range" id="t-lo" min="50" max="5000" step="10" value="1000" aria-label="Zielradius von">
-            <input type="range" id="t-hi" min="50" max="5000" step="10" value="2000" aria-label="Zielradius bis">
+            <input type="range" class="lo" id="t-lo" min="50" max="5000" step="10" value="1000" aria-label="Zielradius von">
+            <input type="range" class="hi" id="t-hi" min="50" max="5000" step="10" value="2000" aria-label="Zielradius bis">
           </div>
           <div class="ticks"><span>50</span><span>5 000 mm</span></div>
           <div class="askrow">
@@ -250,7 +271,7 @@ h2 { position: relative; }
       </section>
 
       <section id="s-szenarien">
-        <h2>Szenarien <span class="info" tabindex="0">i<span class="tip">Bis zu zwölf runde Radien vom kleinsten bis zum größten abbildbaren, jeweils mit dem Fräserpaar, das die schmalste Lamelle braucht. Liegt ein Paar aus vorhandenen Fräsern höchstens 0,5 mm darüber, wird es vorgezogen. Je Zelle rund 200 mm Wand, alle im selben Maßstab. Grau: mit den gewählten Fräsern nicht abbildbar. Steht der Zielradius auf einem einzelnen Wert, zeigen die Szenarien stattdessen alle Fräserpaare, die ihn bei 20 bis 60 mm Lamellenbreite erreichen; grau, wenn die nötige Breite außerhalb der eingestellten liegt.</span></span><span class="hint" id="scen-hint">je Radius die schmalste Lamelle</span></h2>
+        <h2>Szenarien <span class="info" tabindex="0">i<span class="tip">Bis zu zwölf runde Radien vom kleinsten bis zum größten abbildbaren, jeweils mit dem Fräserpaar, das die schmalste Lamelle braucht. Liegt ein Paar aus vorhandenen Fräsern höchstens 0,5 mm darüber, wird es vorgezogen. Je Zelle rund 200 mm Wand, alle im selben Maßstab. Grau: mit den gewählten Fräsern nicht abbildbar. Steht der Zielradius auf einem einzelnen Wert, zeigen die Szenarien stattdessen alle Fräserpaare, die ihn bei 20 bis 60 mm Lamellenbreite erreichen; passt keins in die eingestellte Breite, stehen dort grau die Paare, die mit einer anderen Breite gingen, mit dem Abstand dazu.</span></span><span class="hint" id="scen-hint">je Radius die schmalste Lamelle</span></h2>
         <div class="scen" id="scen"></div>
       </section>
     </div>
@@ -684,6 +705,7 @@ const KV = KVF();
   const fmt = (v) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NB);
   const f1 = (v) => { const r = Math.round(v * 10) / 10, i = Math.floor(r); return fmt(i) + ',' + Math.round((r - i) * 10); };
   const fmtAll = (vs) => vs.map((v) => (vs.some((w) => w !== v && fmt(w) === fmt(v)) ? f1(v) : fmt(v)));
+  const fw = (v) => String(v).replace('.', ',');
   const fd = (a) => String(Math.round(a * 100) / 100).replace('.', ',') + '°';
   const pairTxt = (g) => g.pairs.map((p) => `${fd(p.hi)} / ${fd(p.lo)}`).join('  ·  ');
   const pairShort = (g) => `${fd(g.rep.hi)} / ${fd(g.rep.lo)}` + (g.pairs.length > 1 ? `  +${g.pairs.length - 1}` : '');
@@ -719,19 +741,22 @@ const KV = KVF();
   const sameSet = (a, b) => { const x = KV.uniq(a), y = KV.uniq(b); return x.length === y.length && x.every((v, i) => v === y[i]); };
 
   // ---------- Vorgaben ----------
+  // Füllung zwischen den Griffmitten; die Griffmitte liegt um eine halbe Griffbreite (--off) vom Rand eingerückt
+  const setFill = (f, t0, t1) => { f.style.left = `calc(var(--off) + (100% - 2 * var(--off)) * ${t0})`; f.style.width = `calc((100% - 2 * var(--off)) * ${t1 - t0})`; };
   const bwLo = $('bw-lo'), bwHi = $('bw-hi');
   bwLo.value = S.bmin; bwHi.value = S.bmax;
   const renderWidth = () => {
     const lo = +bwLo.min, hi = +bwLo.max;
     zOrder(bwLo, bwHi);
-    $('bw-val').textContent = S.bmin === S.bmax ? `${S.bmin} mm` : `${S.bmin} – ${S.bmax} mm`;
+    $('bw-val').textContent = S.bmin === S.bmax ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
+    bwLo.parentElement.classList.toggle('same', S.bmin === S.bmax);
     const f = $('bw-fill');
-    f.style.left = ((S.bmin - lo) / (hi - lo) * 100) + '%';
-    f.style.width = ((S.bmax - S.bmin) / (hi - lo) * 100) + '%';
+    setFill(f, (S.bmin - lo) / (hi - lo), (S.bmax - lo) / (hi - lo));
   };
   const onWidth = (which) => {
-    let a = +bwLo.value, b = +bwHi.value;
-    if (a > b) { if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
+    let a = which === 'lo' ? +bwLo.value : S.bmin, b = which === 'hi' ? +bwHi.value : S.bmax;
+    // aus einem einzelnen Wert öffnet jede Hälfte nur nach außen; sonst schiebt der gezogene Griff den anderen mit
+    if (a > b) { if (S.bmin === S.bmax) { if (which === 'lo') a = b; else b = a; } else if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
     S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll();
   };
   bwLo.addEventListener('input', () => onWidth('lo'));
@@ -832,8 +857,7 @@ const KV = KVF();
   const renderAngles = () => {
     zOrder(aLo, aHi);
     $('a-val').textContent = `${fd(S.amin)} – ${fd(S.amax)}`;
-    $('a-fill').style.left = (S.amin / 32 * 100) + '%';
-    $('a-fill').style.width = ((S.amax - S.amin) / 32 * 100) + '%';
+    setFill($('a-fill'), S.amin / 32, S.amax / 32);
   };
   const onAngle = (which) => {
     let lo = +aLo.value, hi = +aHi.value;
@@ -846,14 +870,64 @@ const KV = KVF();
     zOrder(tLo, tHi);
     const mn = +tLo.min, mx = +tLo.max;
     $('t-val').textContent = S.tlo === S.thi ? `R ${fmt(S.tlo)} mm` : `R ${fmt(S.tlo)} – ${fmt(S.thi)} mm`;
-    $('t-fill').style.left = ((S.tlo - mn) / (mx - mn) * 100) + '%';
-    $('t-fill').style.width = ((S.thi - S.tlo) / (mx - mn) * 100) + '%';
+    tLo.parentElement.classList.toggle('same', S.tlo === S.thi);
+    setFill($('t-fill'), (S.tlo - mn) / (mx - mn), (S.thi - mn) / (mx - mn));
   };
   const onTarget = (which) => {
-    let lo = +tLo.value, hi = +tHi.value;
-    if (lo > hi) { if (which === 'lo') hi = lo; else lo = hi; tLo.value = lo; tHi.value = hi; }
+    let lo = which === 'lo' ? +tLo.value : S.tlo, hi = which === 'hi' ? +tHi.value : S.thi;
+    if (lo > hi) { if (S.tlo === S.thi) { if (which === 'lo') lo = hi; else hi = lo; } else if (which === 'lo') hi = lo; else lo = hi; tLo.value = lo; tHi.value = hi; }
     S.tlo = lo; S.thi = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll();
   };
+  // Direkteingabe: Zahl antippen, ein Wert oder ein Bereich („1500“, „1000-2000“), bestätigen mit Enter oder OK
+  const editVal = (box, cfg) => {
+    box.classList.add('edit'); box.tabIndex = 0; box.setAttribute('role', 'button'); box.setAttribute('aria-label', cfg.label);
+    const open = () => {
+      if (box.querySelector('input')) return;
+      const keep = box.textContent;
+      const f = document.createElement('span'); f.className = 'addform';
+      const i = document.createElement('input'); i.type = 'text'; i.inputMode = 'decimal'; i.value = cfg.get(); i.setAttribute('aria-label', cfg.label); i.className = 'vin';
+      const okb = document.createElement('button'); okb.type = 'button'; okb.className = 'okb'; okb.textContent = 'OK';
+      const hint = document.createElement('span'); hint.className = 'small';
+      f.append(i, okb, hint);
+      box.replaceChildren(f); box.classList.add('open'); i.focus(); i.select();
+      let done = false, okDown = false;
+      const close = () => { done = true; box.classList.remove('open'); box.textContent = keep; cfg.render(); };
+      const commit = (ok, fromBlur) => {
+        if (done) return;
+        if (!ok) { close(); return; }
+        const raw = i.value.replace(/R|mm/gi, '').trim();
+        const parts = raw.split(/\s*(?:–|—|-|bis)\s*/).filter((x) => x !== '').map((x) => x.replace(/\s/g, '').replace(',', '.'));
+        const nums = parts.map((x) => (/^\d+(\.\d+)?$/.test(x) ? parseFloat(x) : NaN));
+        const bad = !nums.length || nums.length > 2 || nums.some((v) => !isFinite(v));
+        const vals = bad ? null : nums.map((v) => Math.round(v / cfg.step) * cfg.step).map((v) => Math.round(v * 10) / 10);
+        if (bad || vals.some((v) => v < cfg.min || v > cfg.max)) {
+          if (fromBlur) { close(); return; }
+          hint.textContent = bad ? 'Zahl oder Bereich, z. B. ' + cfg.example : cfg.range;
+          i.select(); return;
+        }
+        const lo = Math.min(...vals), hi = Math.max(...vals);
+        done = true; box.classList.remove('open'); cfg.apply(lo, hi);
+      };
+      okb.addEventListener('pointerdown', (e) => { okDown = true; e.preventDefault(); });
+      okb.addEventListener('click', (e) => { e.stopPropagation(); okDown = false; commit(true, false); });
+      i.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(true, false); if (e.key === 'Escape') commit(false, false); e.stopPropagation(); });
+      i.addEventListener('blur', () => setTimeout(() => { if (!okDown && document.activeElement !== i) commit(true, true); }, 150));
+    };
+    box.addEventListener('click', open);
+    box.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !box.querySelector('input')) { e.preventDefault(); open(); } });
+  };
+  editVal($('t-val'), {
+    label: 'Zielradius eintippen', step: 1, min: 50, max: 5000, example: '1500 oder 1000-2000', range: '50 bis 5 000 mm',
+    get: () => (S.tlo === S.thi ? `${S.tlo}` : `${S.tlo}-${S.thi}`),
+    render: () => renderTarget(),
+    apply: (lo, hi) => { S.tlo = lo; S.thi = hi; tLo.value = lo; tHi.value = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll(); },
+  });
+  editVal($('bw-val'), {
+    label: 'Lamellenbreite eintippen', step: 0.1, min: 20, max: 60, example: '27,2 oder 20-40', range: '20 bis 60 mm',
+    get: () => (S.bmin === S.bmax ? fw(S.bmin) : `${fw(S.bmin)}-${fw(S.bmax)}`),
+    render: () => renderWidth(),
+    apply: (lo, hi) => { S.bmin = lo; S.bmax = hi; bwLo.value = lo; bwHi.value = hi; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); },
+  });
   tLo.addEventListener('input', () => onTarget('lo'));
   tHi.addEventListener('input', () => onTarget('hi'));
   // Rechnung im Hintergrund (Web Worker), damit die Seite nicht einfriert; Fallback ohne Worker
@@ -1115,17 +1189,20 @@ self.onmessage = (e) => {
     const box = $('scen');
     box.replaceChildren();
     const single = S.tlo === S.thi;
-    $('scen-hint').textContent = single ? `alle Fräserpaare für R ${fmt(S.tlo)} mm` : 'je Radius die schmalste Lamelle';
+    
     const geo = (c) => {
       const all = [...c.w.lams.flatMap((l) => l.poly), ...c.w.backA, ...c.w.backB];
       const xs = all.map((p) => -p[0]), ys = all.map((p) => p[1]);
       return Object.assign(c, { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) });
     };
     let cells;
+    if (!single) $('scen-hint').textContent = 'je Radius die schmalste Lamelle';
     if (single) {
       // einzelner Zielradius: je Paar eine Zelle mit diesem Radius; außerhalb der eingestellten Breite grau mit Abstand
-      const R = S.tlo;
-      cells = pairRows(R).map((r) => geo({
+      // graue Paare nur, wenn keins in die eingestellte Breite passt (Simon, 05.12.2026)
+      const R = S.tlo, rows = pairRows(R), fit = rows.filter((r) => !r.off);
+      $('scen-hint').textContent = fit.length || !rows.length ? `alle Fräserpaare für R ${fmt(R)} mm` : `kein Paar passt, grau mit anderer Breite`;
+      cells = (fit.length ? fit : rows).map((r) => geo({
         R, p: r.p, grey: !!r.off, lab: fmt(R), w: KV.wall(r.p.hi, r.p.lo, r.bx),
         right: `Lamelle ${mm1(r.b)} mm`,
         sub: `${fd(r.p.hi)} / ${fd(r.p.lo)}` + (r.off ? ` · ${mm1(Math.abs(r.off))} mm ${r.off > 0 ? 'breiter' : 'schmaler'} als eingestellt` : ''),
@@ -1190,7 +1267,7 @@ self.onmessage = (e) => {
   for (const b of bars) b.addEventListener('click', () => { collapsed = !collapsed; try { localStorage.setItem('kv-collapsed', collapsed ? '1' : '0'); } catch (e) { /* egal */ } applyCollapse(); });
   const renderSum = () => {
     const ex = KV.uniq(S.exist).map(fd).join(' '), ad = KV.uniq(S.added).map((c) => '+' + fd(c)).join(' ');
-    const bw = S.bmin === S.bmax ? `${S.bmin}` : `${S.bmin}–${S.bmax}`, rt = S.tlo === S.thi ? fmt(S.tlo) : `${fmt(S.tlo)}–${fmt(S.thi)}`;
+    const bw = S.bmin === S.bmax ? fw(S.bmin) : `${fw(S.bmin)}–${fw(S.bmax)}`, rt = S.tlo === S.thi ? fmt(S.tlo) : `${fmt(S.tlo)}–${fmt(S.thi)}`;
     $('ctrl-sum').textContent = `${bw} mm · ${ex}${ad ? ' ' + ad : ''} · R ${rt}`;
   };
   applyCollapse();
@@ -1217,9 +1294,9 @@ self.onmessage = (e) => {
   // gespeicherte Werte prüfen: außerhalb der Regler zurück auf Standard, sonst auf das Raster
   const okRange = (lo, hi, mn, mx, gap) => isFinite(lo) && isFinite(hi) && lo >= mn && hi <= mx && hi - lo >= gap;
   if (!okRange(S.tlo, S.thi, 50, 5000, 0)) { S.tlo = 1000; S.thi = 2000; }
-  S.tlo = Math.round(S.tlo / 10) * 10; S.thi = Math.max(Math.round(S.thi / 10) * 10, S.tlo);
+  S.tlo = Math.round(S.tlo); S.thi = Math.max(Math.round(S.thi), S.tlo);
   if (!okRange(S.bmin, S.bmax, 20, 60, 0)) { S.bmin = 20; S.bmax = 40; }
-  S.bmin = Math.round(S.bmin); S.bmax = Math.max(Math.round(S.bmax), S.bmin);
+  S.bmin = Math.round(S.bmin * 10) / 10; S.bmax = Math.max(Math.round(S.bmax * 10) / 10, S.bmin);
   tLo.value = S.tlo; tHi.value = S.thi; bwLo.value = S.bmin; bwHi.value = S.bmax;
   S.step = [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1].includes(S.step) ? S.step : 0.5;
   S.nmax = [1, 2, 3, 4, 5].includes(S.nmax) ? S.nmax : 3;

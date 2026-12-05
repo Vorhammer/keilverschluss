@@ -53,6 +53,26 @@ h2 { position: relative; }
 .dual input[type=range]::-webkit-slider-runnable-track { background: none; }
 .dual input[type=range]::-moz-range-track { background: none; }
 .dual input:focus-visible::-webkit-slider-thumb { outline: 1px solid var(--fg); outline-offset: 3px; }
+/* Griffe als Halbkreise: der untere links, der obere rechts. Liegen beide auf einem Wert, schließen sie sich zu einem Punkt,
+   dessen linke Hälfte den Bereich nach unten und dessen rechte Hälfte ihn nach oben öffnet. */
+.dual { --off: 8px; }
+.dual.same input.lo { transform: translateX(calc(-1 * var(--off))); }
+.dual.same input.hi { transform: translateX(var(--off)); }
+.dual input.lo::-webkit-slider-thumb, .dual input.hi::-webkit-slider-thumb { border-radius: 0; background-color: transparent; background-repeat: no-repeat; background-size: 50% 100%; }
+.dual input.lo::-moz-range-thumb, .dual input.hi::-moz-range-thumb { border-radius: 0; background-color: transparent; background-repeat: no-repeat; background-size: 50% 100%; }
+.dual input.lo::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M8 0A8 8 0 0 0 8 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: left center; }
+.dual input.hi::-webkit-slider-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M0 0A8 8 0 0 1 0 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: right center; }
+.dual input.lo::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M8 0A8 8 0 0 0 8 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: left center; }
+.dual input.hi::-moz-range-thumb { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 16'%3E%3Cpath d='M0 0A8 8 0 0 1 0 16z' fill='%23EDEDEA'/%3E%3C/svg%3E"); background-position: right center; }
+.dual.same input.lo::-webkit-slider-thumb { background-position: right center; }
+.dual.same input.lo::-moz-range-thumb { background-position: right center; }
+.dual.same input.hi::-webkit-slider-thumb { background-position: left center; }
+.dual.same input.hi::-moz-range-thumb { background-position: left center; }
+/* Zahl zum Antippen und Eintippen */
+.val.edit { cursor: text; text-decoration: underline dotted var(--mu); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.val.edit.open { text-decoration: none; }
+.val.edit:focus-visible { outline: 1px solid var(--fg); outline-offset: 3px; }
+.val .addform input.vin { width: 9ch; font-size: inherit; }
 .ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--mu); margin-top: -4px; }
 .detail svg { width: 100%; height: auto; display: block; }
 
@@ -163,6 +183,7 @@ h2 { position: relative; }
   .layout { grid-template-columns: minmax(380px, 440px) 1fr; gap: 0 64px; }
 }
 @media (pointer: coarse) {
+  .dual { --off: 11px; }
   .dual input[type=range]::-webkit-slider-thumb { width: 22px; height: 22px; }
   .dual input[type=range]::-moz-range-thumb { width: 22px; height: 22px; }
   .x { padding: 6px 5px; }
@@ -183,8 +204,8 @@ h2 { position: relative; }
           </div>
           <div class="dual">
             <div class="track"></div><div class="fill" id="bw-fill"></div>
-            <input type="range" id="bw-lo" min="20" max="60" step="1" value="20" aria-label="Lamellenbreite von">
-            <input type="range" id="bw-hi" min="20" max="60" step="1" value="40" aria-label="Lamellenbreite bis">
+            <input type="range" class="lo" id="bw-lo" min="20" max="60" step="1" value="20" aria-label="Lamellenbreite von">
+            <input type="range" class="hi" id="bw-hi" min="20" max="60" step="1" value="40" aria-label="Lamellenbreite bis">
           </div>
           <div class="ticks"><span>20</span><span>60 mm</span></div>
         </div>
@@ -208,8 +229,8 @@ h2 { position: relative; }
           </div>
           <div class="dual">
             <div class="track"></div><div class="fill" id="a-fill"></div>
-            <input type="range" id="a-lo" min="0" max="32" step="0.5" value="10" aria-label="Winkel neuer Fräser von">
-            <input type="range" id="a-hi" min="0" max="32" step="0.5" value="20" aria-label="Winkel neuer Fräser bis">
+            <input type="range" class="lo" id="a-lo" min="0" max="32" step="0.5" value="10" aria-label="Winkel neuer Fräser von">
+            <input type="range" class="hi" id="a-hi" min="0" max="32" step="0.5" value="20" aria-label="Winkel neuer Fräser bis">
           </div>
           <div class="ticks"><span>0°</span><span>32°</span></div>
         </div>
@@ -220,8 +241,8 @@ h2 { position: relative; }
           </div>
           <div class="dual">
             <div class="track"></div><div class="fill" id="t-fill"></div>
-            <input type="range" id="t-lo" min="50" max="5000" step="10" value="1000" aria-label="Zielradius von">
-            <input type="range" id="t-hi" min="50" max="5000" step="10" value="2000" aria-label="Zielradius bis">
+            <input type="range" class="lo" id="t-lo" min="50" max="5000" step="10" value="1000" aria-label="Zielradius von">
+            <input type="range" class="hi" id="t-hi" min="50" max="5000" step="10" value="2000" aria-label="Zielradius bis">
           </div>
           <div class="ticks"><span>50</span><span>5 000 mm</span></div>
           <div class="askrow">
@@ -242,7 +263,7 @@ h2 { position: relative; }
       </section>
 
       <section id="s-szenarien">
-        <h2>Szenarien <span class="info" tabindex="0">i<span class="tip">Bis zu zwölf runde Radien vom kleinsten bis zum größten abbildbaren, jeweils mit dem Fräserpaar, das die schmalste Lamelle braucht. Liegt ein Paar aus vorhandenen Fräsern höchstens 0,5 mm darüber, wird es vorgezogen. Je Zelle rund 200 mm Wand, alle im selben Maßstab. Grau: mit den gewählten Fräsern nicht abbildbar. Steht der Zielradius auf einem einzelnen Wert, zeigen die Szenarien stattdessen alle Fräserpaare, die ihn bei 20 bis 60 mm Lamellenbreite erreichen; grau, wenn die nötige Breite außerhalb der eingestellten liegt.</span></span><span class="hint" id="scen-hint">je Radius die schmalste Lamelle</span></h2>
+        <h2>Szenarien <span class="info" tabindex="0">i<span class="tip">Bis zu zwölf runde Radien vom kleinsten bis zum größten abbildbaren, jeweils mit dem Fräserpaar, das die schmalste Lamelle braucht. Liegt ein Paar aus vorhandenen Fräsern höchstens 0,5 mm darüber, wird es vorgezogen. Je Zelle rund 200 mm Wand, alle im selben Maßstab. Grau: mit den gewählten Fräsern nicht abbildbar. Steht der Zielradius auf einem einzelnen Wert, zeigen die Szenarien stattdessen alle Fräserpaare, die ihn bei 20 bis 60 mm Lamellenbreite erreichen; passt keins in die eingestellte Breite, stehen dort grau die Paare, die mit einer anderen Breite gingen, mit dem Abstand dazu.</span></span><span class="hint" id="scen-hint">je Radius die schmalste Lamelle</span></h2>
         <div class="scen" id="scen"></div>
       </section>
     </div>
