@@ -40,6 +40,8 @@
   // ---------- Format ----------
   const NB = ' ';
   const fmt = (v) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NB);
+  const f1 = (v) => { const r = Math.round(v * 10) / 10, i = Math.floor(r); return fmt(i) + ',' + Math.round((r - i) * 10); };
+  const fmtAll = (vs) => vs.map((v) => (vs.some((w) => w !== v && fmt(w) === fmt(v)) ? f1(v) : fmt(v)));
   const fd = (a) => String(Math.round(a * 100) / 100).replace('.', ',') + '°';
   const pairTxt = (g) => g.pairs.map((p) => `${fd(p.hi)} / ${fd(p.lo)}`).join('  ·  ');
   const pairShort = (g) => `${fd(g.rep.hi)} / ${fd(g.rep.lo)}` + (g.pairs.length > 1 ? `  +${g.pairs.length - 1}` : '');
@@ -392,7 +394,7 @@ self.onmessage = (e) => {
     // Beschriftung der Bereiche, bei Platzmangel eine Zeile tiefer
     // Beschriftung der Bereiche: neben den Balken, wenn alle sauber Platz haben, sonst gemeinsam in einer Zeile darunter
     let extra = 0;
-    const cw = 6.7, labs = uAll.map(([a, b]) => (pointMode ? `R ${fmt(a)}` : `R ${fmt(a)} – ${fmt(b)}`)), place = [];
+    const cw = 6.7, labs = pointMode ? fmtAll(uAll.map(([a]) => a)).map((t) => `R ${t}`) : uAll.map(([a, b]) => `R ${fmt(a)} – ${fmt(b)}`), place = [];
     let ok = wide, lastEnd = -Infinity;
     for (let i = 0; ok && i < uAll.length; i++) {
       const [a, b] = uAll[i], w = labs[i].length * cw;
@@ -489,7 +491,7 @@ self.onmessage = (e) => {
   const renderScenarios = (grs, uAll) => {
     const box = $('scen');
     box.replaceChildren();
-    const radii = KV.scenarioRadii(uAll, 12, S.bmin === S.bmax);
+    const radii = KV.scenarioRadii(uAll, 12, S.bmin === S.bmax), rlab = fmtAll(radii);
     const cells = radii.map((R) => {
       const hit = KV.best(R, grs, S.bmin, S.bmax);
       let w, b, g = null, p = null;
@@ -513,9 +515,10 @@ self.onmessage = (e) => {
       const hmax = Math.max(...row.map((c) => c.maxY - c.minY)) + 2 * PAD;
       for (const c of row) {
         const off = !c.g;
+        const lab = rlab[cells.indexOf(c)];
         const cell = document.createElement('div'); cell.className = 'cell' + (off ? ' off' : '');
         const cx = (c.minX + c.maxX) / 2;
-        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': off ? `R ${fmt(c.R)}, nicht abbildbar` : `R ${fmt(c.R)} mit ${fd(c.p.hi)} / ${fd(c.p.lo)}, Lamelle ${Math.ceil(c.b - 1e-6)} mm` });
+        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': off ? `R ${lab}, nicht abbildbar` : `R ${lab} mit ${fd(c.p.hi)} / ${fd(c.p.lo)}, Lamelle ${Math.ceil(c.b - 1e-6)} mm` });
         const defs = el('defs', {}, s);
         hatchDef(defs, 'hS' + r0 + '_' + cells.indexOf(c), 4.4, 2.2);
         const hid = 'hS' + r0 + '_' + cells.indexOf(c);
@@ -528,7 +531,7 @@ self.onmessage = (e) => {
         cell.appendChild(s);
         const t = document.createElement('div');
         const head = document.createElement('div'); head.className = 'head';
-        const r = document.createElement('span'); r.className = 'r'; r.textContent = 'R\u00A0' + fmt(c.R); head.appendChild(r);
+        const r = document.createElement('span'); r.className = 'r'; r.textContent = 'R\u00A0' + lab; head.appendChild(r);
         if (!off) { const b = document.createElement('span'); b.className = 'small num'; b.textContent = `Lamelle ${Math.ceil(c.b - 1e-6)} mm`; head.appendChild(b); }
         t.appendChild(head);
         const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = off ? 'nicht abbildbar' : `${fd(c.p.hi)} / ${fd(c.p.lo)}`;
