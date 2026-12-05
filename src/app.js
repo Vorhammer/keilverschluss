@@ -43,6 +43,7 @@
   const f1 = (v) => { const r = Math.round(v * 10) / 10, i = Math.floor(r); return fmt(i) + ',' + Math.round((r - i) * 10); };
   const fmtAll = (vs) => vs.map((v) => (vs.some((w) => w !== v && fmt(w) === fmt(v)) ? f1(v) : fmt(v)));
   const fw = (v) => String(v).replace('.', ',');
+  const wUp = (b) => (Number.isInteger(S.bmin) && Number.isInteger(S.bmax) ? String(Math.ceil(b - 1e-6)) : fw(Math.ceil(b * 10 - 1e-6) / 10));
   const fd = (a) => String(Math.round(a * 100) / 100).replace('.', ',') + '°';
   const pairTxt = (g) => g.pairs.map((p) => `${fd(p.hi)} / ${fd(p.lo)}`).join('  ·  ');
   const pairShort = (g) => `${fd(g.rep.hi)} / ${fd(g.rep.lo)}` + (g.pairs.length > 1 ? `  +${g.pairs.length - 1}` : '');
@@ -80,24 +81,46 @@
   // ---------- Vorgaben ----------
   // Füllung zwischen den Griffmitten; die Griffmitte liegt um eine halbe Griffbreite (--off) vom Rand eingerückt
   const setFill = (f, t0, t1) => { f.style.left = `calc(var(--off) + (100% - 2 * var(--off)) * ${t0})`; f.style.width = `calc((100% - 2 * var(--off)) * ${t1 - t0})`; };
+  // Die Regler erlauben feine Werte (eingetippt), beim Ziehen rasten sie auf ihr Raster ein; Pfeiltasten gehen in Rasterschritten.
+  // Ob die Griffe zu Beginn einer Geste auf einem Wert lagen, wird einmal gemerkt (bis 'change'), damit Mitschieben nicht abbricht.
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const dualCtl = (lo, hi, st, onMove) => {
+    const g = { active: false, same: false };
+    for (const [inp, which] of [[lo, 'lo'], [hi, 'hi']]) {
+      inp.addEventListener('input', () => { const v = r1(Math.round(+inp.value / st) * st); inp.value = v; onMove(which, v, g); });
+      // neue Geste: beim Aufsetzen zurücksetzen, denn 'change' kommt nicht, wenn sich der Wert am Ende nicht geändert hat
+      inp.addEventListener('pointerdown', () => { g.active = false; });
+      inp.addEventListener('change', () => { g.active = false; });
+      inp.addEventListener('keydown', (e) => {
+        const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
+        const end = e.key === 'Home' ? +inp.min : e.key === 'End' ? +inp.max : null;
+        if (d === undefined && end === null) return;
+        e.preventDefault(); g.active = true; g.same = false;
+        const v = end !== null ? end : r1(Math.min(Math.max(Math.round(+inp.value / st) * st + d * st, +inp.min), +inp.max));
+        inp.value = v; onMove(which, v, g); g.active = false;
+      });
+    }
+  };
+  const gestureSame = (g, same) => { if (!g.active) { g.active = true; g.same = same; } return g.same; };
   const bwLo = $('bw-lo'), bwHi = $('bw-hi');
   bwLo.value = S.bmin; bwHi.value = S.bmax;
   const renderWidth = () => {
     const lo = +bwLo.min, hi = +bwLo.max;
     zOrder(bwLo, bwHi);
-    $('bw-val').textContent = S.bmin === S.bmax ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
-    bwLo.parentElement.classList.toggle('same', S.bmin === S.bmax);
+    const bv = $('bw-val'); if (bv._close) bv._close();
+    bv.textContent = S.bmin === S.bmax ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
+    bv.setAttribute('aria-label', `Lamellenbreite ${bv.textContent}, antippen zum Eintippen`);
     const f = $('bw-fill');
     setFill(f, (S.bmin - lo) / (hi - lo), (S.bmax - lo) / (hi - lo));
   };
-  const onWidth = (which) => {
-    let a = which === 'lo' ? +bwLo.value : S.bmin, b = which === 'hi' ? +bwHi.value : S.bmax;
+  const onWidth = (which, v, g) => {
+    const from = gestureSame(g, S.bmin === S.bmax);
+    let a = which === 'lo' ? v : S.bmin, b = which === 'hi' ? v : S.bmax;
     // aus einem einzelnen Wert öffnet jede Hälfte nur nach außen; sonst schiebt der gezogene Griff den anderen mit
-    if (a > b) { if (S.bmin === S.bmax) { if (which === 'lo') a = b; else b = a; } else if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
+    if (a > b) { if (from) { if (which === 'lo') a = b; else b = a; } else if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
     S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll();
   };
-  bwLo.addEventListener('input', () => onWidth('lo'));
-  bwHi.addEventListener('input', () => onWidth('hi'));
+  dualCtl(bwLo, bwHi, 1, onWidth);
 
   const renderDetail = () => {
     const W = 480, Hh = 190, sc = 9, cx = 238, by = 140;
@@ -206,67 +229,86 @@
   const renderTarget = () => {
     zOrder(tLo, tHi);
     const mn = +tLo.min, mx = +tLo.max;
-    $('t-val').textContent = S.tlo === S.thi ? `R ${fmt(S.tlo)} mm` : `R ${fmt(S.tlo)} – ${fmt(S.thi)} mm`;
-    tLo.parentElement.classList.toggle('same', S.tlo === S.thi);
+    const tv = $('t-val'); if (tv._close) tv._close();
+    tv.textContent = S.tlo === S.thi ? `R ${fmt(S.tlo)} mm` : `R ${fmt(S.tlo)} – ${fmt(S.thi)} mm`;
+    tv.setAttribute('aria-label', `Zielradius ${tv.textContent}, antippen zum Eintippen`);
     setFill($('t-fill'), (S.tlo - mn) / (mx - mn), (S.thi - mn) / (mx - mn));
   };
-  const onTarget = (which) => {
-    let lo = which === 'lo' ? +tLo.value : S.tlo, hi = which === 'hi' ? +tHi.value : S.thi;
-    if (lo > hi) { if (S.tlo === S.thi) { if (which === 'lo') lo = hi; else hi = lo; } else if (which === 'lo') hi = lo; else lo = hi; tLo.value = lo; tHi.value = hi; }
+  const onTarget = (which, v, g) => {
+    const from = gestureSame(g, S.tlo === S.thi);
+    let lo = which === 'lo' ? v : S.tlo, hi = which === 'hi' ? v : S.thi;
+    if (lo > hi) { if (from) { if (which === 'lo') lo = hi; else hi = lo; } else if (which === 'lo') hi = lo; else lo = hi; tLo.value = lo; tHi.value = hi; }
     S.tlo = lo; S.thi = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll();
   };
   // Direkteingabe: Zahl antippen, ein Wert oder ein Bereich („1500“, „1000-2000“), bestätigen mit Enter oder OK
   const editVal = (box, cfg) => {
-    box.classList.add('edit'); box.tabIndex = 0; box.setAttribute('role', 'button'); box.setAttribute('aria-label', cfg.label);
+    box.classList.add('edit'); box.tabIndex = 0; box.setAttribute('role', 'button');
     const open = () => {
       if (box.querySelector('input')) return;
-      const keep = box.textContent;
       const f = document.createElement('span'); f.className = 'addform';
-      const i = document.createElement('input'); i.type = 'text'; i.inputMode = 'decimal'; i.value = cfg.get(); i.setAttribute('aria-label', cfg.label); i.className = 'vin';
+      const i = document.createElement('input'); i.type = 'text'; i.value = cfg.get(); i.setAttribute('aria-label', cfg.label); i.className = 'vin';
+      i.autocomplete = 'off'; i.spellcheck = false;
       const okb = document.createElement('button'); okb.type = 'button'; okb.className = 'okb'; okb.textContent = 'OK';
-      const hint = document.createElement('span'); hint.className = 'small';
+      const hint = document.createElement('span'); hint.className = 'vhint'; hint.setAttribute('aria-live', 'polite');
       f.append(i, okb, hint);
       box.replaceChildren(f); box.classList.add('open'); i.focus(); i.select();
-      let done = false, okDown = false;
-      const close = () => { done = true; box.classList.remove('open'); box.textContent = keep; cfg.render(); };
+      let done = false;
+      // schließen, ohne zu übernehmen; renderWidth/renderTarget rufen das auf, wenn währenddessen am Regler gezogen wird
+      box._close = () => { done = true; box._close = null; box.classList.remove('open'); };
+      const finish = (refocus) => { if (box._close) box._close(); cfg.render(); if (refocus) box.focus(); };
       const commit = (ok, fromBlur) => {
         if (done) return;
-        if (!ok) { close(); return; }
-        const raw = i.value.replace(/R|mm/gi, '').trim();
-        const parts = raw.split(/\s*(?:–|—|-|bis)\s*/).filter((x) => x !== '').map((x) => x.replace(/\s/g, '').replace(',', '.'));
-        const nums = parts.map((x) => (/^\d+(\.\d+)?$/.test(x) ? parseFloat(x) : NaN));
-        const bad = !nums.length || nums.length > 2 || nums.some((v) => !isFinite(v));
-        const vals = bad ? null : nums.map((v) => Math.round(v / cfg.step) * cfg.step).map((v) => Math.round(v * 10) / 10);
-        if (bad || vals.some((v) => v < cfg.min || v > cfg.max)) {
-          if (fromBlur) { close(); return; }
-          hint.textContent = bad ? 'Zahl oder Bereich, z. B. ' + cfg.example : cfg.range;
+        if (!ok) { finish(true); return; }
+        const vals = cfg.parse(i.value);
+        if (!vals || vals.some((v) => v < cfg.min || v > cfg.max)) {
+          if (fromBlur) { finish(false); return; }
+          hint.textContent = !vals ? 'z. B. ' + cfg.example : cfg.range;
           i.select(); return;
         }
-        const lo = Math.min(...vals), hi = Math.max(...vals);
-        done = true; box.classList.remove('open'); cfg.apply(lo, hi);
+        if (box._close) box._close();
+        cfg.apply(Math.min(...vals), Math.max(...vals));
+        if (!fromBlur) box.focus();
       };
-      okb.addEventListener('pointerdown', (e) => { okDown = true; e.preventDefault(); });
-      okb.addEventListener('click', (e) => { e.stopPropagation(); okDown = false; commit(true, false); });
+      // OK behält den Fokus im Feld, damit kein vorzeitiges Verlassen ausgelöst wird
+      okb.addEventListener('pointerdown', (e) => e.preventDefault());
+      okb.addEventListener('click', (e) => { e.stopPropagation(); commit(true, false); });
       i.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(true, false); if (e.key === 'Escape') commit(false, false); e.stopPropagation(); });
-      i.addEventListener('blur', () => setTimeout(() => { if (!okDown && document.activeElement !== i) commit(true, true); }, 150));
+      i.addEventListener('blur', (e) => { if (e.relatedTarget !== okb) commit(true, true); });
     };
     box.addEventListener('click', open);
     box.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !box.querySelector('input')) { e.preventDefault(); open(); } });
   };
+  // Eingabe lesen: ein Wert oder zwei, getrennt durch Bindestrich, Gedankenstrich, Minus oder „bis“; Leerzeichen als Tausendertrennung
+  const parseVals = (txt, step, dotThousands) => {
+    const raw = txt.replace(/R|mm/gi, '').trim();
+    if (!raw || /^[-–—−]/.test(raw)) return null;
+    const parts = raw.split(/\s*(?:–|—|−|-|\bbis\b)\s*/);
+    if (parts.length > 2 || parts.some((x) => x === '')) return null;
+    const nums = parts.map((x) => {
+      let t = x.trim();
+      if (/^\d{1,3}( \d{3})+([.,]\d+)?$/.test(t)) t = t.replace(/ /g, '');
+      if (dotThousands && /^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+      t = t.replace(',', '.');
+      return /^\d+(\.\d+)?$/.test(t) ? parseFloat(t) : NaN;
+    });
+    if (nums.some((v) => !isFinite(v))) return null;
+    return nums.map((v) => r1(Math.round(v / step) * step));
+  };
   editVal($('t-val'), {
-    label: 'Zielradius eintippen', step: 1, min: 50, max: 5000, example: '1500 oder 1000-2000', range: '50 bis 5 000 mm',
+    label: 'Zielradius eintippen', min: 50, max: 5000, example: '1500 oder 1000-2000', range: '50 bis 5 000 mm',
+    parse: (t) => parseVals(t, 1, true),
     get: () => (S.tlo === S.thi ? `${S.tlo}` : `${S.tlo}-${S.thi}`),
     render: () => renderTarget(),
     apply: (lo, hi) => { S.tlo = lo; S.thi = hi; tLo.value = lo; tHi.value = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll(); },
   });
   editVal($('bw-val'), {
-    label: 'Lamellenbreite eintippen', step: 0.1, min: 20, max: 60, example: '27,2 oder 20-40', range: '20 bis 60 mm',
+    label: 'Lamellenbreite eintippen', min: 20, max: 60, example: '27,2 oder 20-40', range: '20 bis 60 mm',
+    parse: (t) => parseVals(t, 0.1, false),
     get: () => (S.bmin === S.bmax ? fw(S.bmin) : `${fw(S.bmin)}-${fw(S.bmax)}`),
     render: () => renderWidth(),
     apply: (lo, hi) => { S.bmin = lo; S.bmax = hi; bwLo.value = lo; bwHi.value = hi; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); },
   });
-  tLo.addEventListener('input', () => onTarget('lo'));
-  tHi.addEventListener('input', () => onTarget('hi'));
+  dualCtl(tLo, tHi, 10, onTarget);
   // Rechnung im Hintergrund (Web Worker), damit die Seite nicht einfriert; Fallback ohne Worker
   let worker = null, job = 0, running = null, noWorker = false, lastMsg = null;
   const optBtn = $('opt');
@@ -365,7 +407,7 @@ self.onmessage = (e) => {
     if (!S.opt) return;
     const head = document.createElement('div'); head.className = 'small'; head.textContent = 'Optimierung: je Anzahl Fräser die schmalsten Lamellen im Mittel';
     box.appendChild(head);
-    const desc = (r) => r.cov > 0 ? `Ø ${r.mean.toFixed(1).replace('.', ',')} mm · max ${Math.ceil(r.worst - 1e-6)} mm` + (r.cov < 1 ? ` · deckt ${Math.floor(r.cov * 100)} %` : '') : 'deckt nichts ab';
+    const desc = (r) => r.cov > 0 ? `Ø ${r.mean.toFixed(1).replace('.', ',')} mm · max ${wUp(r.worst)} mm` + (r.cov < 1 ? ` · deckt ${Math.floor(r.cov * 100)} %` : '') : 'deckt nichts ab';
     const line = (k, content) => { const row = document.createElement('div'); row.className = 'orow'; const s = document.createElement('span'); s.className = 'small num'; s.textContent = k; row.appendChild(s); row.appendChild(content); box.appendChild(row); };
     const txtEl = (t) => { const e = document.createElement('span'); e.className = 'msg'; e.textContent = t; return e; };
     line('0', txtEl('nur vorhandene: ' + desc(S.opt.base)));
@@ -548,7 +590,7 @@ self.onmessage = (e) => {
       const radii = KV.scenarioRadii(uAll, 12, S.bmin === S.bmax), rlab = fmtAll(radii);
       cells = radii.map((R, i) => {
         const hit = KV.best(R, grs, S.bmin, S.bmax);
-        if (hit) return geo({ R, p: hit.p, grey: false, lab: rlab[i], w: KV.wall(hit.p.hi, hit.p.lo, hit.b), right: `Lamelle ${Math.ceil(hit.b - 1e-6)} mm`, sub: `${fd(hit.p.hi)} / ${fd(hit.p.lo)}` });
+        if (hit) return geo({ R, p: hit.p, grey: false, lab: rlab[i], w: KV.wall(hit.p.hi, hit.p.lo, hit.b), right: `Lamelle ${wUp(hit.b)} mm`, sub: `${fd(hit.p.hi)} / ${fd(hit.p.lo)}` });
         // gedachte Wand mit schmalster Lamelle bei 15°, nur grau
         const bm = KV.bmid(S.bmin, 15, 15);
         const dd = 2 * Math.asin(Math.min(bm / (2 * R), 1)) * 180 / Math.PI;
