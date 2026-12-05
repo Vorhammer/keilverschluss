@@ -99,6 +99,16 @@ h2 { position: relative; }
 .orow > .small:first-child { width: 12px; text-align: right; }
 .ctrl .askrow + .askrow { margin-top: 6px; }
 
+/* Paare für einen einzelnen Zielradius */
+.rlist { display: grid; grid-template-columns: max-content max-content 1fr; gap: 6px 20px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.rlist .rhead { grid-column: 1 / -1; margin-bottom: 2px; }
+.rrow { display: contents; font-size: 13px; }
+.rrow .rp { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.rrow .rp .sw { width: 11px; height: 11px; }
+.rrow .rw { text-align: right; white-space: nowrap; }
+.rrow .ro { color: var(--mu); white-space: nowrap; }
+.rrow.out .rp, .rrow.out .rw { color: var(--mu); }
+
 /* Ergebnis */
 .chart svg { display: block; max-width: none; }
 .scen { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 16px; }
@@ -178,7 +188,7 @@ h2 { position: relative; }
         <h2>Vorgaben</h2>
         <div class="ctl">
           <div class="top">
-            <div class="lbl">Lamellenbreite <span class="info" tabindex="0">i<span class="tip">Breite an der Lamellenoberseite. Breitere Lamellen ergeben größere Radien, schmalere sind weniger facettiert. Gerechnet wird mit 8 mm Lamellenhöhe.<span id="detail-tip"></span></span></span></div>
+            <div class="lbl">Lamellenbreite <span class="info" tabindex="0">i<span class="tip">Breite an der Lamellenoberseite. Breitere Lamellen ergeben größere Radien, schmalere sind weniger facettiert. Beide Griffe zusammengeschoben heißt genau eine Breite; dann gibt jedes Fräserpaar genau einen Radius. Gerechnet wird mit 8 mm Lamellenhöhe.<span id="detail-tip"></span></span></span></div>
             <div class="val" id="bw-val">20 – 40 mm</div>
           </div>
           <div class="dual">
@@ -215,15 +225,15 @@ h2 { position: relative; }
         </div>
         <div class="ctl">
           <div class="top">
-            <div class="lbl">Zielradius <span class="info" tabindex="0">i<span class="tip">Der Radiusbereich, den die Optimierung abdecken soll. Er erscheint im Abdeckungsdiagramm als gestricheltes Feld.</span></span></div>
+            <div class="lbl">Zielradius <span class="info" tabindex="0">i<span class="tip">Der Radiusbereich, den die Optimierung abdecken soll. Er erscheint im Abdeckungsdiagramm als gestricheltes Feld. Beide Griffe zusammengeschoben heißt ein einzelner Radius; unter der Abdeckung stehen dann alle Fräserpaare, die ihn erreichen, mit der nötigen Lamellenbreite.</span></span></div>
             <div class="val" id="t-val">R 1 000 – 2 000 mm</div>
           </div>
           <div class="dual">
             <div class="track"></div><div class="fill" id="t-fill"></div>
-            <input type="range" id="t-lo" min="200" max="5000" step="10" value="1000" aria-label="Zielradius von">
-            <input type="range" id="t-hi" min="200" max="5000" step="10" value="2000" aria-label="Zielradius bis">
+            <input type="range" id="t-lo" min="50" max="5000" step="10" value="1000" aria-label="Zielradius von">
+            <input type="range" id="t-hi" min="50" max="5000" step="10" value="2000" aria-label="Zielradius bis">
           </div>
-          <div class="ticks"><span>200</span><span>5 000 mm</span></div>
+          <div class="ticks"><span>50</span><span>5 000 mm</span></div>
           <div class="askrow">
             <span class="raster"><span class="lbl">Raster <span class="info" tabindex="0">i<span class="tip">Abstufung, in der es neue Fräser gibt. Feineres Raster erlaubt kleinere Knicke und damit größere Radien. Vorhandene Fräser sind davon nicht betroffen.</span></span></span><button class="stp" id="st-m" type="button" aria-label="Raster feiner">−</button><span class="val" id="st-v">0,5°</span><button class="stp" id="st-p" type="button" aria-label="Raster gröber">+</button></span>
             <span class="raster"><span class="lbl">Bis <span class="info" tabindex="0">i<span class="tip">„Optimieren“ sucht für jede Anzahl zusätzlicher Fräser, von 1 bis zum eingestellten Wert, die Kombination, die den Zielradius möglichst vollständig abdeckt und dabei im Mittel die schmalsten Lamellen braucht. Ausgewertet an 81 gleichmäßig verteilten Radien im Ziel, die Ränder eingeschlossen. Ø ist die mittlere, max die breiteste nötige Lamelle. Ab vier Fräsern und bei feinem Raster sucht er mit Vorauswahl. Erreicht auch die größte Anzahl das Ziel nicht ganz, zeigt er die kleinste Lamellenbreite bis 60 mm, mit der es ginge.</span></span></span><button class="stp" id="n-m" type="button" aria-label="weniger Fräser">−</button><span class="val" id="n-v">3</span><button class="stp" id="n-p" type="button" aria-label="mehr Fräser">+</button><span class="lbl" style="margin-left:4px">Fräser</span></span>
@@ -237,8 +247,9 @@ h2 { position: relative; }
     <div class="out">
       <section id="s-opt" hidden><div class="optlist" id="opt-out"></div></section>
       <section id="s-abdeckung">
-        <h2>Abdeckung <span class="info" tabindex="0">i<span class="tip">Welche Radien auf der Mittelachse erreichbar sind. Jede Bahn ist ein Knick (ein oder mehrere Fräserpaare) über die ganze Lamellenbreite. Ein Paar zählt nur, wenn der größere Flankenwinkel mindestens 10° hat, sonst hält der Verbund nicht. Voll gefärbt heißt mit vorhandenen Fräsern, schraffiert erst mit Ergänzung. Das gestrichelte Feld ist der Zielradius.</span></span></h2>
+        <h2>Abdeckung <span class="info" tabindex="0">i<span class="tip">Welche Radien auf der Mittelachse erreichbar sind. Jede Bahn ist ein Knick (ein oder mehrere Fräserpaare) über die ganze Lamellenbreite. Ein Paar zählt nur, wenn der größere Flankenwinkel mindestens 10° hat, sonst hält der Verbund nicht. Voll gefärbt heißt mit vorhandenen Fräsern, schraffiert erst mit Ergänzung. Das gestrichelte Feld ist der Zielradius, bei einem einzelnen Wert eine Linie. Bei einer einzelnen Lamellenbreite gibt jedes Paar genau einen Radius, gezeigt als Strich.</span></span></h2>
         <div class="chart" id="chart"></div>
+        <div class="rlist" id="rlist" hidden></div>
       </section>
 
       <section id="s-szenarien">

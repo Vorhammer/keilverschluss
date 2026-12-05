@@ -80,14 +80,14 @@
   const renderWidth = () => {
     const lo = +bwLo.min, hi = +bwLo.max;
     zOrder(bwLo, bwHi);
-    $('bw-val').textContent = `${S.bmin} – ${S.bmax} mm`;
+    $('bw-val').textContent = S.bmin === S.bmax ? `${S.bmin} mm` : `${S.bmin} – ${S.bmax} mm`;
     const f = $('bw-fill');
     f.style.left = ((S.bmin - lo) / (hi - lo) * 100) + '%';
     f.style.width = ((S.bmax - S.bmin) / (hi - lo) * 100) + '%';
   };
   const onWidth = (which) => {
     let a = +bwLo.value, b = +bwHi.value;
-    if (a > b - 1) { if (which === 'lo') a = b - 1; else b = a + 1; bwLo.value = a; bwHi.value = b; }
+    if (a > b) { if (which === 'lo') a = b; else b = a; bwLo.value = a; bwHi.value = b; }
     S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll();
   };
   bwLo.addEventListener('input', () => onWidth('lo'));
@@ -201,13 +201,13 @@
   const renderTarget = () => {
     zOrder(tLo, tHi);
     const mn = +tLo.min, mx = +tLo.max;
-    $('t-val').textContent = `R ${fmt(S.tlo)} – ${fmt(S.thi)} mm`;
+    $('t-val').textContent = S.tlo === S.thi ? `R ${fmt(S.tlo)} mm` : `R ${fmt(S.tlo)} – ${fmt(S.thi)} mm`;
     $('t-fill').style.left = ((S.tlo - mn) / (mx - mn) * 100) + '%';
     $('t-fill').style.width = ((S.thi - S.tlo) / (mx - mn) * 100) + '%';
   };
   const onTarget = (which) => {
     let lo = +tLo.value, hi = +tHi.value;
-    if (lo > hi - 10) { if (which === 'lo') lo = hi - 10; else hi = lo + 10; tLo.value = lo; tHi.value = hi; }
+    if (lo > hi) { if (which === 'lo') lo = hi; else hi = lo; tLo.value = lo; tHi.value = hi; }
     S.tlo = lo; S.thi = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll();
   };
   tLo.addEventListener('input', () => onTarget('lo'));
@@ -361,9 +361,11 @@ self.onmessage = (e) => {
     for (let k = 0; k <= 48; k++) { const f = k / 48; el('stop', { offset: f, 'stop-color': rcol(f * ax.max) }, gr); }
     const gGrid = el('g', {}, s), gTarget = el('g', {}, s), g = el('g', {}, s);
     const bar = (a, b, y, h, hatched) => {
-      if (!(isFinite(a) && isFinite(b)) || b <= a) return;
-      const xa = X(a), xb = X(b);
-      if (xb - xa < 0.5) return;
+      if (!(isFinite(a) && isFinite(b)) || b < a) return;
+      let xa = X(a), xb = X(b);
+      // einzelne Radien (Lamellenbreite auf einem Wert) und sehr kurze Bereiche als Strich
+      // als Strich ist eine Schraffur nicht lesbar: Ergänzungen dort heller statt schraffiert
+      if (xb - xa < 3) { const m = (xa + xb) / 2; xa = m - 1.5; xb = m + 1.5; if (hatched) { el('rect', { x: xa.toFixed(1), y, width: 3, height: h, fill: 'url(#rg)', 'fill-opacity': 0.45 }, g); return; } }
       el('rect', { x: xa.toFixed(1), y, width: (xb - xa).toFixed(1), height: h, fill: 'url(#rg)', 'fill-opacity': hatched ? 0.8 : 1 }, g);
       if (hatched) el('rect', { x: xa.toFixed(1), y, width: (xb - xa).toFixed(1), height: h, fill: 'url(#hatchE)' }, g);
     };
@@ -374,6 +376,7 @@ self.onmessage = (e) => {
     if (wide) txt(g, 0, y + 12, 'Gesamt', 12);
     else { txt(g, 0, y, 'Gesamt', 12); y += 10; }
     for (const [a, b] of uAll) {
+      if (b - a < 1) { bar(a, b, y, 16, !uEx.some(([c, d]) => c <= a + 1e-6 && d >= b - 1e-6)); continue; }
       let cur = a;
       for (const [c, d] of [...uEx, [b, b]]) {
         const lo = cur, hi = Math.min(c, b);
@@ -386,7 +389,7 @@ self.onmessage = (e) => {
     // Beschriftung der Bereiche, bei Platzmangel eine Zeile tiefer
     // Beschriftung der Bereiche: neben den Balken, wenn alle sauber Platz haben, sonst gemeinsam in einer Zeile darunter
     let extra = 0;
-    const cw = 6.7, labs = uAll.map(([a, b]) => `R ${fmt(a)} – ${fmt(b)}`), place = [];
+    const cw = 6.7, labs = uAll.map(([a, b]) => (fmt(a) === fmt(b) ? `R ${fmt(a)}` : `R ${fmt(a)} – ${fmt(b)}`)), place = [];
     let ok = wide, lastEnd = -Infinity;
     for (let i = 0; ok && i < uAll.length; i++) {
       const [a, b] = uAll[i], w = labs[i].length * cw;
@@ -398,7 +401,12 @@ self.onmessage = (e) => {
       ok = false;
     }
     if (ok) place.forEach(([x, anchor], i) => txt(g, x, y + 13, labs[i], 12, C.fg, anchor));
-    else if (uAll.length) { txt(g, XL, y + 36, labs.join('  ·  '), 12, C.fg, 'start', { class: 'num' }); extra = 20; }
+    else if (uAll.length) {
+      // passt die Liste nicht in eine Zeile, nur Spanne und Anzahl
+      let line = labs.join('  ·  ');
+      if (line.length * cw > x1 - XL) { const pt = uAll.every(([a, b]) => fmt(a) === fmt(b)); line = `R ${fmt(uAll[0][0])} bis ${fmt(uAll[uAll.length - 1][1])}, ${uAll.length} ${pt ? 'einzelne Radien' : 'Bereiche'}`; }
+      txt(g, XL, y + 36, line, 12, C.fg, 'start', { class: 'num' }); extra = 20;
+    }
     if (!uAll.length) txt(g, XL, y + 13, 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°', 12, C.mu);
     y += (wide ? 34 : 40) + extra;
     ln(g, 0, y - 14, x1, y - 14, C.hl, 1);
@@ -421,7 +429,8 @@ self.onmessage = (e) => {
     }
     const yax = y + 2;
     // Ziel
-    el('rect', { x: X(S.tlo).toFixed(1), y: top - 22, width: Math.max(X(S.thi) - X(S.tlo), 1).toFixed(1), height: yax - top + 14, fill: '#FFFFFF', 'fill-opacity': 0.04, stroke: C.mu, 'stroke-width': 0.8, 'stroke-dasharray': '3 4' }, gTarget);
+    if (S.tlo === S.thi) ln(gTarget, X(S.tlo), top - 22, X(S.tlo), yax - 8, C.fg, 1, { 'stroke-dasharray': '3 4' });
+    else el('rect', { x: X(S.tlo).toFixed(1), y: top - 22, width: Math.max(X(S.thi) - X(S.tlo), 1).toFixed(1), height: yax - top + 14, fill: '#FFFFFF', 'fill-opacity': 0.04, stroke: C.mu, 'stroke-width': 0.8, 'stroke-dasharray': '3 4' }, gTarget);
     txt(gTarget, X(S.tlo) + 6, top - 28, 'Ziel', 11, C.mu);
     for (let t = 0; t <= ax.max; t += ax.step) {
       ln(gGrid, X(t), top - 16, X(t), yax, C.grid, 1);
@@ -432,6 +441,44 @@ self.onmessage = (e) => {
     const Hh = yax + 52;
     s.setAttribute('viewBox', `0 0 ${W} ${Hh}`); s.setAttribute('height', Hh);
     box.replaceChildren(s);
+  };
+
+  // ---------- Paare für einen einzelnen Zielradius ----------
+  // je Paar genau eine nötige Lamellenbreite; außerhalb der eingestellten Breite grau mit Abstand, bis 60 mm
+  const BABS = [20, 60];
+  const renderRList = () => {
+    const box = $('rlist');
+    box.replaceChildren();
+    box.hidden = S.tlo !== S.thi;
+    if (box.hidden) return;
+    const R = S.tlo, ex = new Set(KV.uniq(S.exist)), rows = [];
+    for (const p of KV.pairs([...S.exist, ...S.added])) {
+      const b = KV.bneed(R, p.hi, p.lo);
+      if (b < KV.bLow(BABS[0], p.hi, p.lo) - 1e-6 || b > BABS[1] + 1e-6) continue;
+      const lo = KV.bLow(S.bmin, p.hi, p.lo);
+      const off = b < lo - 1e-6 ? b - lo : b > S.bmax + 1e-6 ? b - S.bmax : 0;
+      rows.push({ p, b, off, isNew: !(ex.has(p.hi) && ex.has(p.lo)) });
+    }
+    rows.sort((x, y) => (!!x.off - !!y.off) || (x.off ? Math.abs(x.off) - Math.abs(y.off) : x.b - y.b));
+    const nIn = rows.filter((r) => !r.off).length;
+    const bw = S.bmin === S.bmax ? `${S.bmin} mm` : `${S.bmin} – ${S.bmax} mm`;
+    const head = document.createElement('div'); head.className = 'rhead small';
+    head.textContent = !rows.length ? `R ${fmt(R)} mm ist mit diesen Fräsern auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.`
+      : nIn ? `R ${fmt(R)} mm: Fräserpaare und nötige Lamellenbreite` + (nIn < rows.length ? `, grau außerhalb von ${bw}` : '')
+      : `R ${fmt(R)} mm: kein Paar mit ${bw} Lamelle, grau mit Abstand dazu`;
+    box.appendChild(head);
+    const mm = (v) => v.toFixed(1).replace('.', ',');
+    for (const r of rows) {
+      const row = document.createElement('div'); row.className = 'rrow' + (r.off ? ' out' : '');
+      const a = document.createElement('span'); a.className = 'rp'; a.appendChild(swatch(r.off ? C.hl : C.mu, r.isNew));
+      const t = document.createElement('span'); t.textContent = `${fd(r.p.hi)} / ${fd(r.p.lo)}`; a.appendChild(t); row.appendChild(a);
+      const w = document.createElement('span'); w.className = 'rw'; w.textContent = `${mm(r.b)} mm`; row.appendChild(w);
+      const o = document.createElement('span'); o.className = 'ro';
+      if (r.off) o.textContent = `(${r.off > 0 ? '+' : '−'}${mm(Math.ceil(Math.abs(r.off) * 10 - 1e-6) / 10)})`;
+      row.appendChild(o);
+      row.title = r.isNew ? 'braucht eine Ergänzung' : 'mit vorhandenen Fräsern';
+      box.appendChild(row);
+    }
   };
 
   // ---------- Szenarien ----------
@@ -500,7 +547,8 @@ self.onmessage = (e) => {
   for (const b of bars) b.addEventListener('click', () => { collapsed = !collapsed; try { localStorage.setItem('kv-collapsed', collapsed ? '1' : '0'); } catch (e) { /* egal */ } applyCollapse(); });
   const renderSum = () => {
     const ex = KV.uniq(S.exist).map(fd).join(' '), ad = KV.uniq(S.added).map((c) => '+' + fd(c)).join(' ');
-    $('ctrl-sum').textContent = `${S.bmin}–${S.bmax} mm · ${ex}${ad ? ' ' + ad : ''} · R ${fmt(S.tlo)}–${fmt(S.thi)}`;
+    const bw = S.bmin === S.bmax ? `${S.bmin}` : `${S.bmin}–${S.bmax}`, rt = S.tlo === S.thi ? fmt(S.tlo) : `${fmt(S.tlo)}–${fmt(S.thi)}`;
+    $('ctrl-sum').textContent = `${bw} mm · ${ex}${ad ? ' ' + ad : ''} · R ${rt}`;
   };
   applyCollapse();
 
@@ -515,6 +563,7 @@ self.onmessage = (e) => {
     const ax = axisMax(uAll, $('chart').clientWidth >= 620 ? 7 : 5);
     renderOpt();
     renderChart(grs, uAll, uEx, ax);
+    renderRList();
     renderScenarios(grs, uAll);
   };
 
@@ -525,10 +574,10 @@ self.onmessage = (e) => {
   });
   // gespeicherte Werte prüfen: außerhalb der Regler zurück auf Standard, sonst auf das Raster
   const okRange = (lo, hi, mn, mx, gap) => isFinite(lo) && isFinite(hi) && lo >= mn && hi <= mx && hi - lo >= gap;
-  if (!okRange(S.tlo, S.thi, 200, 5000, 10)) { S.tlo = 1000; S.thi = 2000; }
-  S.tlo = Math.round(S.tlo / 10) * 10; S.thi = Math.max(Math.round(S.thi / 10) * 10, S.tlo + 10);
-  if (!okRange(S.bmin, S.bmax, 20, 60, 1)) { S.bmin = 20; S.bmax = 40; }
-  S.bmin = Math.round(S.bmin); S.bmax = Math.max(Math.round(S.bmax), S.bmin + 1);
+  if (!okRange(S.tlo, S.thi, 50, 5000, 0)) { S.tlo = 1000; S.thi = 2000; }
+  S.tlo = Math.round(S.tlo / 10) * 10; S.thi = Math.max(Math.round(S.thi / 10) * 10, S.tlo);
+  if (!okRange(S.bmin, S.bmax, 20, 60, 0)) { S.bmin = 20; S.bmax = 40; }
+  S.bmin = Math.round(S.bmin); S.bmax = Math.max(Math.round(S.bmax), S.bmin);
   tLo.value = S.tlo; tHi.value = S.thi; bwLo.value = S.bmin; bwHi.value = S.bmax;
   S.step = [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1].includes(S.step) ? S.step : 0.5;
   S.nmax = [1, 2, 3, 4, 5].includes(S.nmax) ? S.nmax : 3;

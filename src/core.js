@@ -293,6 +293,11 @@ const KVF = () => {
   const niceDown = (v) => { const e = Math.pow(10, Math.floor(Math.log10(v))), m = v / e; let b = 1; for (const s of STEPS) if (s <= m * 1.0001) b = s; return b * e; };
   const scenarioRadii = (u, n = 12) => {
     if (!u.length) return [];
+    // nur einzelne Radien (Lamellenbreite auf einen Wert gestellt): genau diese zeigen, bei mehr als n gleichmäßig ausgewählt
+    if (u.every(([a, b]) => b - a < 1e-6 * Math.max(a, 1))) {
+      const pts = u.map(([a]) => a);
+      return pts.length <= n ? pts : Array.from({ length: n }, (_, k) => pts[Math.round(k * (pts.length - 1) / (n - 1))]);
+    }
     const lo = u[0][0], hi = u[u.length - 1][1];
     const raw = Array.from({ length: n }, (_, k) => lo * Math.pow(hi / lo, k / (n - 1)));
     let vals = raw.map((v, k) => (k === 0 ? niceUp(v) : k === n - 1 || niceUp(v) > hi * 1.0001 ? niceDown(v) : niceUp(v)));
@@ -302,6 +307,8 @@ const KVF = () => {
       if (vals.some((v) => v >= a - 1e-6 && v <= b + 1e-6)) continue;
       let v = niceUp(a);
       if (v > b) { const m = Math.sqrt(a * b), e = Math.pow(10, Math.floor(Math.log10(m)) - 1); v = Math.round(m / e) * e; }
+      // sehr schmaler Bereich: dann eben die Mitte, auch wenn sie nicht rund ist
+      if (v < a - 1e-6 || v > b + 1e-6) v = (a + b) / 2;
       vals.push(v);
     }
     vals = [...new Set(vals.map((v) => Math.round(v * 1000) / 1000))].sort((x, y) => x - y);
@@ -365,7 +372,7 @@ const KVF = () => {
     return { lams, backA: backing(lams, 'A'), backB: backing(lams, 'B') };
   };
 
-  return { H, T, AMIN, bmid, radius, bneed, pairs, union, cover, groups, best, covers, search, suggest, widen, optimize, scenarioRadii, chain, backing, wall, uniq };
+  return { H, T, AMIN, bmid, radius, bneed, bLow, pairs, union, cover, groups, best, covers, search, suggest, widen, optimize, scenarioRadii, chain, backing, wall, uniq };
 };
 const KV = KVF();
 if (typeof module !== 'undefined') module.exports = KV;
