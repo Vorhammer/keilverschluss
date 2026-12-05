@@ -81,24 +81,54 @@
   // ---------- Vorgaben ----------
   // Füllung zwischen den Griffmitten; die Griffmitte liegt um eine halbe Griffbreite (--off) vom Rand eingerückt
   const setFill = (f, t0, t1) => { f.style.left = `calc(var(--off) + (100% - 2 * var(--off)) * ${t0})`; f.style.width = `calc((100% - 2 * var(--off)) * ${t1 - t0})`; };
-  // Die Regler erlauben feine Werte (eingetippt), beim Ziehen rasten sie auf ihr Raster ein; Pfeiltasten gehen in Rasterschritten.
-  // Ob die Griffe zu Beginn einer Geste auf einem Wert lagen, wird einmal gemerkt (bis 'change'), damit Mitschieben nicht abbricht.
+  // Doppelregler: Das Ziehen übernimmt die Seite selbst, damit der Wert beim Anfassen nicht springt (der sichtbare Halbkreis liegt
+  // neben der Griffmitte des Browser-Reglers). Angefasst wird der nächste Griff; liegen beide auf einem Wert, entscheidet die Seite
+  // des Punkts. Die Regler-Elemente bleiben für Tastatur und Bildschirmleser. Sie erlauben feine Werte (eingetippt); beim Ziehen
+  // rasten sie auf ihr Raster ein, Pfeiltasten gehen zum nächsten Rasterpunkt. Ob die Griffe zu Beginn einer Geste auf einem Wert
+  // lagen, wird einmal gemerkt, damit Mitschieben nicht abbricht.
   const r1 = (v) => Math.round(v * 10) / 10;
   const dualCtl = (lo, hi, st, onMove) => {
     const g = { active: false, same: false };
+    const box = lo.parentElement, mn = +lo.min, mx = +lo.max;
+    const snap = (v) => r1(Math.min(Math.max(Math.round(v / st) * st, mn), mx));
+    const pos = (v, r, o) => r.left + o + (r.width - 2 * o) * (v - mn) / (mx - mn);
+    let drag = null;
+    const move = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { r, o } = drag, t = (e.clientX - drag.dx - r.left - o) / (r.width - 2 * o);
+      const v = snap(mn + Math.min(Math.max(t, 0), 1) * (mx - mn));
+      if (v === +drag.inp.value) return;
+      drag.inp.value = v; onMove(drag.which, v, g);
+    };
+    box.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const r = box.getBoundingClientRect(), o = parseFloat(getComputedStyle(box).getPropertyValue('--off')) || 8;
+      const pl = pos(+lo.value, r, o), ph = pos(+hi.value, r, o), x = e.clientX;
+      const which = Math.abs(ph - pl) < 1 ? (x < pl ? 'lo' : 'hi') : (Math.abs(x - pl) <= Math.abs(x - ph) ? 'lo' : 'hi');
+      const inp = which === 'lo' ? lo : hi, p0 = which === 'lo' ? pl : ph;
+      // auf dem Halbkreis angefasst: Abstand merken; daneben: der Griff springt unter den Zeiger
+      const grab = which === 'lo' ? x >= p0 - 2 * o && x <= p0 + 2 : x <= p0 + 2 * o && x >= p0 - 2;
+      drag = { which, inp, dx: grab ? x - p0 : 0, r, o, id: e.pointerId };
+      g.active = true; g.same = +lo.value === +hi.value;
+      try { box.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
+      e.preventDefault(); inp.focus({ preventScroll: true });
+      if (!grab) move(e);
+    });
+    box.addEventListener('pointermove', move);
+    const end = (e) => { if (drag && e.pointerId === drag.id) { drag = null; g.active = false; } };
+    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
     for (const [inp, which] of [[lo, 'lo'], [hi, 'hi']]) {
-      inp.addEventListener('input', () => { const v = r1(Math.round(+inp.value / st) * st); inp.value = v; onMove(which, v, g); });
-      // neue Geste: beim Aufsetzen zurücksetzen, denn 'change' kommt nicht, wenn sich der Wert am Ende nicht geändert hat
-      inp.addEventListener('pointerdown', () => { g.active = false; });
-      inp.addEventListener('change', () => { g.active = false; });
       inp.addEventListener('keydown', (e) => {
         const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
-        const end = e.key === 'Home' ? +inp.min : e.key === 'End' ? +inp.max : null;
-        if (d === undefined && end === null) return;
-        e.preventDefault(); g.active = true; g.same = false;
-        const v = end !== null ? end : r1(Math.min(Math.max(Math.round(+inp.value / st) * st + d * st, +inp.min), +inp.max));
+        const endv = e.key === 'Home' ? mn : e.key === 'End' ? mx : null;
+        if (d === undefined && endv === null) return;
+        e.preventDefault(); g.active = true; g.same = +lo.value === +hi.value;
+        const q = +inp.value / st, k = d > 0 ? Math.floor(q + 1e-9) + d : Math.ceil(q - 1e-9) + d;
+        const v = endv !== null ? endv : r1(Math.min(Math.max(k * st, mn), mx));
         inp.value = v; onMove(which, v, g); g.active = false;
       });
+      // Eingaben, die nicht über Zeiger oder Tasten kommen (etwa Hilfstechnik), wie gewohnt übernehmen
+      inp.addEventListener('input', () => { if (drag) return; const v = snap(+inp.value); inp.value = v; g.active = false; onMove(which, v, g); });
     }
   };
   const gestureSame = (g, same) => { if (!g.active) { g.active = true; g.same = same; } return g.same; };
@@ -219,13 +249,12 @@
     $('a-val').textContent = `${fd(S.amin)} – ${fd(S.amax)}`;
     setFill($('a-fill'), S.amin / 32, S.amax / 32);
   };
-  const onAngle = (which) => {
-    let lo = +aLo.value, hi = +aHi.value;
+  const onAngle = (which, v) => {
+    let lo = which === 'lo' ? v : S.amin, hi = which === 'hi' ? v : S.amax;
     if (lo > hi - 0.5) { if (which === 'lo') lo = hi - 0.5; else hi = lo + 0.5; aLo.value = lo; aHi.value = hi; }
     S.amin = lo; S.amax = hi; S.variants = null; cancelJob(); save(); renderAngles(); renderAll();
   };
-  aLo.addEventListener('input', () => onAngle('lo'));
-  aHi.addEventListener('input', () => onAngle('hi'));
+  dualCtl(aLo, aHi, 0.5, onAngle);
   const renderTarget = () => {
     zOrder(tLo, tHi);
     const mn = +tLo.min, mx = +tLo.max;
@@ -251,10 +280,11 @@
       const okb = document.createElement('button'); okb.type = 'button'; okb.className = 'okb'; okb.textContent = 'OK';
       const hint = document.createElement('span'); hint.className = 'vhint'; hint.setAttribute('aria-live', 'polite');
       f.append(i, okb, hint);
+      box.removeAttribute('role'); box.removeAttribute('aria-label'); box.removeAttribute('tabindex');
       box.replaceChildren(f); box.classList.add('open'); i.focus(); i.select();
       let done = false;
       // schließen, ohne zu übernehmen; renderWidth/renderTarget rufen das auf, wenn währenddessen am Regler gezogen wird
-      box._close = () => { done = true; box._close = null; box.classList.remove('open'); };
+      box._close = () => { done = true; box._close = null; box.classList.remove('open'); box.setAttribute('role', 'button'); box.tabIndex = 0; };
       const finish = (refocus) => { if (box._close) box._close(); cfg.render(); if (refocus) box.focus(); };
       const commit = (ok, fromBlur) => {
         if (done) return;
@@ -273,16 +303,16 @@
       okb.addEventListener('pointerdown', (e) => e.preventDefault());
       okb.addEventListener('click', (e) => { e.stopPropagation(); commit(true, false); });
       i.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(true, false); if (e.key === 'Escape') commit(false, false); e.stopPropagation(); });
-      i.addEventListener('blur', (e) => { if (e.relatedTarget !== okb) commit(true, true); });
+      f.addEventListener('focusout', (e) => { if (!f.contains(e.relatedTarget)) commit(true, true); });
     };
     box.addEventListener('click', open);
     box.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !box.querySelector('input')) { e.preventDefault(); open(); } });
   };
   // Eingabe lesen: ein Wert oder zwei, getrennt durch Bindestrich, Gedankenstrich, Minus oder „bis“; Leerzeichen als Tausendertrennung
   const parseVals = (txt, step, dotThousands) => {
-    const raw = txt.replace(/R|mm/gi, '').trim();
+    const raw = txt.replace(/[\u00A0\u202F]/g, ' ').replace(/R|mm/gi, '').trim();
     if (!raw || /^[-–—−]/.test(raw)) return null;
-    const parts = raw.split(/\s*(?:–|—|−|-|\bbis\b)\s*/);
+    const parts = raw.split(/\s*(?:–|—|−|-|bis)\s*/i);
     if (parts.length > 2 || parts.some((x) => x === '')) return null;
     const nums = parts.map((x) => {
       let t = x.trim();
@@ -551,8 +581,8 @@ self.onmessage = (e) => {
     const ex = new Set(KV.uniq(S.exist)), rows = [];
     for (const p of KV.pairs([...S.exist, ...S.added])) {
       const bx = KV.bneed(R, p.hi, p.lo);
-      // erst auf 0,1 mm runden, dann einstufen, damit Breite und Abstand zusammenpassen
-      const b = Math.round(bx * 10) / 10;
+      // erst auf 0,1 mm aufrunden, dann einstufen, damit Breite und Abstand zusammenpassen
+      const b = Math.ceil(bx * 10 - 1e-6) / 10;
       if (b < KV.bLow(BABS[0], p.hi, p.lo) - 0.05 || b > BABS[1] + 1e-9) continue;
       const lo = KV.bLow(S.bmin, p.hi, p.lo);
       const off = b < lo - 0.05 ? Math.round((b - lo) * 10) / 10 : b > S.bmax + 1e-9 ? Math.round((b - S.bmax) * 10) / 10 : 0;
