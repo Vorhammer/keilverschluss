@@ -81,36 +81,48 @@
   // ---------- Vorgaben ----------
   // Füllung zwischen den Griffmitten; die Griffmitte liegt um eine halbe Griffbreite (--off) vom Rand eingerückt
   const setFill = (f, t0, t1) => { f.parentElement.style.setProperty('--t0', t0); f.parentElement.classList.toggle('same', t0 === t1); f.style.left = `calc(var(--off) + (100% - 2 * var(--off)) * ${t0})`; f.style.width = `calc((100% - 2 * var(--off)) * ${t1 - t0})`; };
+  // Skalen der Doppelregler: Wert ↔ Anteil 0…1 auf der Spur. Die Regler-Elemente laufen intern von 0 bis 1000 und zeigen nur die Lage;
+  // der Wert selbst steht in S. Der Zielradius ist logarithmisch, damit kleine Radien so viel Platz bekommen wie große.
+  const linScale = (mn, mx, st) => ({ mn, mx, toT: (v) => (v - mn) / (mx - mn), fromT: (t) => mn + t * (mx - mn), grid: () => st });
+  const logScale = (mn, mx, grid) => ({ mn, mx, toT: (v) => Math.log(v / mn) / Math.log(mx / mn), fromT: (t) => mn * Math.pow(mx / mn, t), grid });
+  // Raster des Zielradius: 10 mm bis 1 000 mm, darüber 50 mm (dir sagt, in welche Richtung gesucht wird)
+  const RS = logScale(30, 5000, (v, dir) => ((dir > 0 ? v >= 1000 : dir < 0 ? v > 1000 : v >= 1000) ? 50 : 10));
+  const BS = linScale(20, 60, 1), AS = linScale(0, 32, 0.5);
+  const showPos = (inp, sc, v, label) => { inp.value = sc.toT(v) * 1000; inp.setAttribute('aria-valuetext', label); };
   // Doppelregler: Das Ziehen übernimmt die Seite selbst, damit der Wert beim Anfassen nicht springt (die sichtbare Pillenhälfte liegt
   // neben der Griffmitte des Browser-Reglers). Angefasst wird der nächste Griff; liegen beide auf einem Wert, entscheidet die Seite
-  // des Punkts. Mit Finger oder Stift beginnt das Ziehen erst bei einer waagrechten Bewegung, damit senkrechtes Scrollen nichts
-  // verstellt; ein Tippen auf die Spur setzt den Griff dorthin. Werte ändern sich erst ab 3 px Weg und rasten in Zugrichtung ein,
-  // so bleibt ein eingetippter feiner Wert beim Anfassen stehen. Die Regler-Elemente bleiben für Tastatur und Bildschirmleser.
+  // des Punkts. Mit Finger oder Stift beginnt das Ziehen erst bei einer waagrechten Bewegung von 8 px, damit Scrollen und Wackeln
+  // nichts verstellen; ein bloßes Tippen ändert nichts. Mit der Maus setzt ein Klick auf die Spur den nächsten Griff dorthin.
+  // Werte rasten in Zugrichtung ein, so bleibt ein eingetippter feiner Wert beim Anfassen stehen.
+  // Während des Ziehens bleibt die Achse der Abdeckung stehen (dragging), danach wird neu skaliert.
   const r1 = (v) => Math.round(v * 10) / 10;
-  let kbd = false;
-  document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) { kbd = true; document.documentElement.classList.add('kbd'); } }, true);
-  document.addEventListener('pointerdown', () => { kbd = false; document.documentElement.classList.remove('kbd'); }, true);
-  const dualCtl = (lo, hi, st, onMove, cur, setBoth) => {
-    const box = lo.parentElement, mn = +lo.min, mx = +lo.max;
-    const clamp = (v) => Math.min(Math.max(v, mn), mx);
-    const pos = (v, r, o) => r.left + o + (r.width - 2 * o) * (v - mn) / (mx - mn);
+  let dragging = false;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) document.documentElement.classList.add('kbd'); }, true);
+  document.addEventListener('pointerdown', () => document.documentElement.classList.remove('kbd'), true);
+  const dualCtl = (lo, hi, sc, onMove, cur, setBoth) => {
+    const box = lo.parentElement;
+    const clamp = (v) => Math.min(Math.max(v, sc.mn), sc.mx);
+    const snap = (raw) => { const g = sc.grid(raw, 0); return r1(clamp(Math.round(raw / g) * g)); };
+    const next = (c, dir) => { const g = sc.grid(c, dir), q = c / g, k = dir > 0 ? Math.floor(q + 1e-9) + 1 : Math.ceil(q - 1e-9) - 1; return r1(clamp(k * g)); };
+    const pos = (v, r, o) => r.left + o + (r.width - 2 * o) * sc.toT(v);
     // in Zugrichtung einrasten: ein feiner Wert bleibt stehen, bis der nächste Rasterpunkt in Zugrichtung erreicht ist
-    const toward = (raw, c) => { let v = r1(clamp(Math.round(raw / st) * st)); if ((raw > c && v < c) || (raw < c && v > c)) v = c; return v; };
+    const toward = (raw, c) => { let v = snap(raw); if ((raw > c && v < c) || (raw < c && v > c)) v = c; return v; };
     let d = null;
     const apply = (e, jump) => {
-      const { r, o } = d, raw = mn + Math.min(Math.max((e.clientX - (jump ? 0 : d.dx) - r.left - o) / (r.width - 2 * o), 0), 1) * (mx - mn);
-      const c = cur(d.which), v = jump ? r1(clamp(Math.round(raw / st) * st)) : toward(raw, c);
+      const { r, o } = d, raw = sc.fromT(Math.min(Math.max((e.clientX - (jump ? 0 : d.dx) - r.left - o) / (r.width - 2 * o), 0), 1));
+      const c = cur(d.which), v = jump ? snap(raw) : toward(raw, c);
       // aus einem Punkt: die erste Bewegung entscheidet; nach innen wandert der Punkt für die ganze Geste als Einheit
       if (d.point && !d.mode && v !== c) d.mode = (d.which === 'lo') === (v > c) ? 'move' : 'open';
       if (d.mode === 'move') { if (v !== cur('lo') || v !== cur('hi')) setBoth(v, v); return; }
       if (v === c) return;
-      d.inp.value = v; onMove(d.which, v);
+      onMove(d.which, v);
     };
     const begin = () => {
-      d.started = true; d.point = cur('lo') === cur('hi');
+      d.started = true; d.point = cur('lo') === cur('hi'); dragging = true;
       try { box.setPointerCapture(d.id); } catch (err) { /* egal */ }
       d.inp.focus({ preventScroll: true });
     };
+    const finish = () => { const was = d && d.started; d = null; if (was) { dragging = false; renderAll(); } };
     box.addEventListener('pointerdown', (e) => {
       if (d || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
       // ein offenes Eingabefeld zuerst abschließen, damit Griffwahl und Ausgangslage vom übernommenen Wert ausgehen
@@ -127,61 +139,54 @@
     box.addEventListener('pointermove', (e) => {
       if (!d || e.pointerId !== d.id) return;
       const mx0 = Math.abs(e.clientX - d.x0), my0 = Math.abs(e.clientY - d.y0);
-      if (!d.started) { if (mx0 < 4 || mx0 <= my0) return; begin(); }
-      if (!d.moved && mx0 < 3) return;
+      if (!d.started) { if (mx0 < 8 || mx0 <= my0) return; begin(); }
+      if (!d.moved && mx0 < (d.mouse ? 3 : 8)) return;
       d.moved = true;
       // neben dem Griff angesetzt: erst unter den Finger setzen, dann normal weiter
       if (!d.grab && !d.mouse && !d.jumped) { d.jumped = true; apply(e, true); } else apply(e, false);
     });
-    box.addEventListener('pointerup', (e) => {
-      if (!d || e.pointerId !== d.id) return;
-      // Tippen ohne Bewegung auf die Spur: Griff dorthin
-      if (!d.started && !d.grab) { begin(); apply(e, true); }
-      d = null;
-    });
+    box.addEventListener('pointerup', (e) => { if (d && e.pointerId === d.id) finish(); });
     box.addEventListener('pointercancel', (e) => {
       if (!d || e.pointerId !== d.id) return;
       // abgebrochen (etwa weil der Browser doch scrollt): Ausgangswerte wiederherstellen
       if (d.started && (cur('lo') !== d.start[0] || cur('hi') !== d.start[1])) setBoth(d.start[0], d.start[1]);
-      d = null;
+      finish();
     });
     for (const [inp, which] of [[lo, 'lo'], [hi, 'hi']]) {
       inp.addEventListener('keydown', (e) => {
         const k0 = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[e.key];
-        const endv = e.key === 'Home' ? mn : e.key === 'End' ? mx : null;
+        const endv = e.key === 'Home' ? sc.mn : e.key === 'End' ? sc.mx : null;
         if (k0 === undefined && endv === null) return;
         e.preventDefault();
-        const q = cur(which) / st, k = k0 > 0 ? Math.floor(q + 1e-9) + k0 : Math.ceil(q - 1e-9) + k0;
-        const v = endv !== null ? endv : r1(clamp(k * st));
-        inp.value = v; onMove(which, v);
+        let v = cur(which);
+        if (endv !== null) v = endv; else for (let n = 0; n < Math.abs(k0); n++) v = next(v, Math.sign(k0));
+        if (v !== cur(which)) onMove(which, v);
       });
       // Änderungen von Hilfstechnik (Bildschirmleser) in ihrer Richtung zum nächsten Rasterpunkt
       inp.addEventListener('input', () => {
         if (d) return;
-        const raw = +inp.value, c = cur(which);
-        const v = r1(clamp(raw > c ? Math.ceil(raw / st - 1e-9) * st : raw < c ? Math.floor(raw / st + 1e-9) * st : c));
-        inp.value = v; if (v !== c) onMove(which, v);
+        const raw = sc.fromT(+inp.value / 1000), c = cur(which);
+        let v = snap(raw);
+        if (raw > c && v <= c) v = next(c, 1); else if (raw < c && v >= c) v = next(c, -1);
+        if (v !== c) onMove(which, v); else onMove(which, c);
       });
     }
   };
   const bwLo = $('bw-lo'), bwHi = $('bw-hi');
-  bwLo.value = S.bmin; bwHi.value = S.bmax;
   const renderWidth = () => {
-    const lo = +bwLo.min, hi = +bwLo.max;
-    zOrder(bwLo, bwHi);
     const bv = $('bw-val'); if (bv._close) bv._close();
     bv.textContent = S.bmin === S.bmax ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
     bv.setAttribute('aria-label', `Lamellenbreite ${bv.textContent}, antippen zum Eintippen`);
-    const f = $('bw-fill');
-    setFill(f, (S.bmin - lo) / (hi - lo), (S.bmax - lo) / (hi - lo));
+    showPos(bwLo, BS, S.bmin, `${fw(S.bmin)} mm`); showPos(bwHi, BS, S.bmax, `${fw(S.bmax)} mm`);
+    setFill($('bw-fill'), BS.toT(S.bmin), BS.toT(S.bmax));
   };
   const onWidth = (which, v) => {
     let a = which === 'lo' ? v : S.bmin, b = which === 'hi' ? v : S.bmax;
     // kreuzt der gezogene Griff den anderen, schiebt er ihn mit; aus einem Punkt heißt das: nach außen öffnet, nach innen verschiebt
-    if (a > b) { if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
+    if (a > b) { if (which === 'lo') b = a; else a = b; }
     S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll();
   };
-  dualCtl(bwLo, bwHi, 1, onWidth, (w) => (w === 'lo' ? S.bmin : S.bmax), (a, b) => { S.bmin = a; S.bmax = b; bwLo.value = a; bwHi.value = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); });
+  dualCtl(bwLo, bwHi, BS, onWidth, (w) => (w === 'lo' ? S.bmin : S.bmax), (a, b) => { S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); });
 
   const renderDetail = () => {
     const W = 480, Hh = 190, sc = 9, cx = 238, by = 140;
@@ -226,6 +231,20 @@
     S[list] = KV.uniq([...S[list], v]);
     return true;
   };
+  // Entfernen lässt sich einige Sekunden lang rückgängig machen
+  let lastRemove = 0, undoTimer = 0;
+  const showUndo = (list, c) => {
+    const box = $('undo');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ulink'; b.textContent = 'Rückgängig';
+    b.addEventListener('click', () => {
+      clearTimeout(undoTimer); box.hidden = true;
+      if (S.exist.includes(c) || S.added.includes(c)) return;
+      S[list] = KV.uniq([...S[list], c]); if (list === 'exist') { S.variants = null; cancelJob(); }
+      save(); renderAll();
+    });
+    box.replaceChildren(`${fd(c)} entfernt · `, b); box.hidden = false;
+    clearTimeout(undoTimer); undoTimer = setTimeout(() => { box.hidden = true; }, 6000);
+  };
   const chipRow = (box, list, hatched) => {
     box.replaceChildren();
     for (const c of S[list]) {
@@ -233,7 +252,13 @@
       ch.appendChild(swatch(colfor(c), hatched));
       const v = document.createElement('span'); v.className = 'v'; v.textContent = fd(c); ch.appendChild(v);
       const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', `${fd(c)} entfernen`);
-      x.addEventListener('click', () => { S[list] = S[list].filter((q) => q !== c); if (list === 'exist') { S.variants = null; cancelJob(); } save(); renderAll(); });
+      x.addEventListener('click', () => {
+        // ein zweiter Tipp direkt danach trifft oft das nachgerückte × und wird ignoriert
+        if (Date.now() - lastRemove < 400) return;
+        lastRemove = Date.now();
+        S[list] = S[list].filter((q) => q !== c); if (list === 'exist') { S.variants = null; cancelJob(); }
+        save(); renderAll(); showUndo(list, c);
+      });
       ch.appendChild(x);
       box.appendChild(ch);
     }
@@ -271,32 +296,28 @@
 
   // ---------- Zielradius und Optimierung ----------
   const tLo = $('t-lo'), tHi = $('t-hi');
-  tLo.value = S.tlo; tHi.value = S.thi;
-  // liegt der linke Griff in der rechten Hälfte, kommt er nach oben
-  const zOrder = (lo, hi) => { const top = +lo.value > (+lo.min + +lo.max) / 2; lo.style.zIndex = top ? 2 : 1; hi.style.zIndex = top ? 1 : 2; };
   const aLo = $('a-lo'), aHi = $('a-hi');
   const renderAngles = () => {
-    zOrder(aLo, aHi);
     $('a-val').textContent = `${fd(S.amin)} – ${fd(S.amax)}`;
-    setFill($('a-fill'), S.amin / 32, S.amax / 32);
+    showPos(aLo, AS, S.amin, fd(S.amin)); showPos(aHi, AS, S.amax, fd(S.amax));
+    setFill($('a-fill'), AS.toT(S.amin), AS.toT(S.amax));
   };
   const onAngle = (which, v) => {
     let lo = which === 'lo' ? v : S.amin, hi = which === 'hi' ? v : S.amax;
-    if (lo > hi - 0.5) { if (which === 'lo') lo = hi - 0.5; else hi = lo + 0.5; aLo.value = lo; aHi.value = hi; }
+    if (lo > hi - 0.5) { if (which === 'lo') lo = hi - 0.5; else hi = lo + 0.5; }
     S.amin = lo; S.amax = hi; S.variants = null; cancelJob(); save(); renderAngles(); renderAll();
   };
-  dualCtl(aLo, aHi, 0.5, onAngle, (w) => (w === 'lo' ? S.amin : S.amax), (a, b) => { S.amin = a; S.amax = b; aLo.value = a; aHi.value = b; S.variants = null; cancelJob(); save(); renderAngles(); renderAll(); });
+  dualCtl(aLo, aHi, AS, onAngle, (w) => (w === 'lo' ? S.amin : S.amax), (a, b) => { S.amin = a; S.amax = b; S.variants = null; cancelJob(); save(); renderAngles(); renderAll(); });
   const renderTarget = () => {
-    zOrder(tLo, tHi);
-    const mn = +tLo.min, mx = +tLo.max;
     const tv = $('t-val'); if (tv._close) tv._close();
     tv.textContent = S.tlo === S.thi ? `R ${fmt(S.tlo)} mm` : `R ${fmt(S.tlo)} – ${fmt(S.thi)} mm`;
     tv.setAttribute('aria-label', `Zielradius ${tv.textContent}, antippen zum Eintippen`);
-    setFill($('t-fill'), (S.tlo - mn) / (mx - mn), (S.thi - mn) / (mx - mn));
+    showPos(tLo, RS, S.tlo, `R ${fmt(S.tlo)} mm`); showPos(tHi, RS, S.thi, `R ${fmt(S.thi)} mm`);
+    setFill($('t-fill'), RS.toT(S.tlo), RS.toT(S.thi));
   };
   const onTarget = (which, v) => {
     let lo = which === 'lo' ? v : S.tlo, hi = which === 'hi' ? v : S.thi;
-    if (lo > hi) { if (which === 'lo') hi = lo; else lo = hi; tLo.value = lo; tHi.value = hi; }
+    if (lo > hi) { if (which === 'lo') hi = lo; else lo = hi; }
     S.tlo = lo; S.thi = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll();
   };
   // Direkteingabe: Zahl antippen, ein Wert oder ein Bereich („1500“, „1000-2000“), bestätigen mit Enter oder OK
@@ -322,7 +343,7 @@
         const vals = cfg.parse(i.value);
         if (!vals || vals.some((v) => v < cfg.min || v > cfg.max)) {
           if (fromBlur) { finish(false); return; }
-          hint.textContent = !vals ? 'z. B. ' + cfg.example : cfg.range;
+          hint.textContent = !vals ? `Bitte eine Zahl oder einen Bereich, z. B. ${cfg.example}` : `Bitte ${cfg.range}`;
           i.select(); return;
         }
         if (box._close) box._close();
@@ -355,20 +376,20 @@
     return nums.map((v) => r1(Math.round(v / step) * step));
   };
   editVal($('t-val'), {
-    label: 'Zielradius eintippen', min: 50, max: 5000, example: '1500 oder 1000-2000', range: '50 bis 5 000 mm',
+    label: 'Zielradius eintippen', min: 30, max: 5000, example: '1500 oder 1000-2000', range: '30 bis 5 000 mm',
     parse: (t) => parseVals(t, 1, true),
     get: () => (S.tlo === S.thi ? `${S.tlo}` : `${S.tlo}-${S.thi}`),
     render: () => renderTarget(),
-    apply: (lo, hi) => { S.tlo = lo; S.thi = hi; tLo.value = lo; tHi.value = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll(); },
+    apply: (lo, hi) => { S.tlo = lo; S.thi = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll(); },
   });
   editVal($('bw-val'), {
     label: 'Lamellenbreite eintippen', min: 20, max: 60, example: '27,2 oder 20-40', range: '20 bis 60 mm',
     parse: (t) => parseVals(t, 0.1, false),
     get: () => (S.bmin === S.bmax ? fw(S.bmin) : `${fw(S.bmin)}-${fw(S.bmax)}`),
     render: () => renderWidth(),
-    apply: (lo, hi) => { S.bmin = lo; S.bmax = hi; bwLo.value = lo; bwHi.value = hi; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); },
+    apply: (lo, hi) => { S.bmin = lo; S.bmax = hi; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); },
   });
-  dualCtl(tLo, tHi, 10, onTarget, (w) => (w === 'lo' ? S.tlo : S.thi), (a, b) => { S.tlo = a; S.thi = b; tLo.value = a; tHi.value = b; S.variants = null; cancelJob(); save(); renderTarget(); renderAll(); });
+  dualCtl(tLo, tHi, RS, onTarget, (w) => (w === 'lo' ? S.tlo : S.thi), (a, b) => { S.tlo = a; S.thi = b; S.variants = null; cancelJob(); save(); renderTarget(); renderAll(); });
   // Rechnung im Hintergrund (Web Worker), damit die Seite nicht einfriert; Fallback ohne Worker
   let worker = null, job = 0, running = null, noWorker = false, lastMsg = null;
   const optBtn = $('opt');
@@ -438,6 +459,12 @@ self.onmessage = (e) => {
     busy(kind);
     renderAll();
     if (worker) worker.postMessage(msg); else runSync(msg);
+    // auf dem Handy steht die Liste über den Ergebnissen, oft außerhalb des Bilds: dorthin scrollen, unter die angeheftete Steuerung
+    if (kind === 'opt' && !matchMedia('(min-width: 1100px)').matches) {
+      const ctrl = document.querySelector('.ctrl'), sec = $('s-opt');
+      sec.style.scrollMarginTop = (getComputedStyle(ctrl).position === 'sticky' ? ctrl.getBoundingClientRect().height : 0) + 8 + 'px';
+      sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   };
   const runOptimize = () => start('opt');
   // jede Eingabeänderung verwirft eine laufende Rechnung und das Optimierungsergebnis
@@ -467,7 +494,7 @@ self.onmessage = (e) => {
     if (!S.opt) return;
     const head = document.createElement('div'); head.className = 'small'; head.textContent = 'Optimierung: je Anzahl Fräser die schmalsten Lamellen im Mittel';
     box.appendChild(head);
-    const desc = (r) => r.cov > 0 ? `Ø ${r.mean.toFixed(1).replace('.', ',')} mm · max ${wUp(r.worst)} mm` + (r.cov < 1 ? ` · deckt ${Math.floor(r.cov * 100)} %` : '') : 'deckt nichts ab';
+    const desc = (r) => r.cov > 0 && S.tlo === S.thi ? `Lamelle ${fw(Math.ceil(r.mean * 10 - 1e-6) / 10)} mm` : r.cov > 0 ? `Ø ${r.mean.toFixed(1).replace('.', ',')} mm · max ${wUp(r.worst)} mm` + (r.cov < 1 ? ` · deckt ${Math.floor(r.cov * 100)} %` : '') : 'deckt nichts ab';
     const line = (k, content) => { const row = document.createElement('div'); row.className = 'orow'; const s = document.createElement('span'); s.className = 'small num'; s.textContent = k; row.appendChild(s); row.appendChild(content); box.appendChild(row); };
     const txtEl = (t) => { const e = document.createElement('span'); e.className = 'msg'; e.textContent = t; return e; };
     line('0', txtEl('nur vorhandene: ' + desc(S.opt.base)));
@@ -497,7 +524,7 @@ self.onmessage = (e) => {
         const t0 = document.createElement('span'); t0.textContent = `ganz erreichbar mit Lamelle bis ${wd.bmax} mm`; b.appendChild(t0);
         for (const c of combo) { b.appendChild(swatch(colfor(c), true)); const t = document.createElement('span'); t.textContent = '+' + fd(c); b.appendChild(t); }
         b.title = 'übernimmt die Lamellenbreite und rechnet die Optimierung neu';
-        b.addEventListener('click', () => { S.bmax = wd.bmax; bwHi.value = wd.bmax; S.added = [...combo]; save(); renderWidth(); start('opt'); });
+        b.addEventListener('click', () => { S.bmax = wd.bmax; S.added = [...combo]; save(); renderWidth(); start('opt'); });
         row.appendChild(b);
       }
       box.appendChild(row);
@@ -640,7 +667,8 @@ self.onmessage = (e) => {
       // einzelner Zielradius: je Paar eine Zelle mit diesem Radius; außerhalb der eingestellten Breite grau mit Abstand
       // graue Paare nur, wenn keins in die eingestellte Breite passt (Simon, 05.12.2026)
       const R = S.tlo, rows = pairRows(R), fit = rows.filter((r) => !r.off);
-      $('scen-hint').textContent = fit.length || !rows.length ? `alle Fräserpaare für R ${fmt(R)} mm` : `kein Paar passt, grau mit anderer Breite`;
+      const bwT = S.bmin === S.bmax ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
+      $('scen-hint').textContent = fit.length || !rows.length ? `Fräserpaare für R ${fmt(R)} mm bei ${bwT}` : `kein Paar passt bei ${bwT}, grau mit anderer Breite`;
       cells = (fit.length ? fit : rows).map((r) => geo({
         R, p: r.p, grey: !!r.off, lab: fmt(R), w: KV.wall(r.p.hi, r.p.lo, r.bx),
         right: `Lamelle ${mm1(r.b)} mm`,
@@ -707,11 +735,26 @@ self.onmessage = (e) => {
   const renderSum = () => {
     const ex = KV.uniq(S.exist).map(fd).join(' '), ad = KV.uniq(S.added).map((c) => '+' + fd(c)).join(' ');
     const bw = S.bmin === S.bmax ? fw(S.bmin) : `${fw(S.bmin)}–${fw(S.bmax)}`, rt = S.tlo === S.thi ? fmt(S.tlo) : `${fmt(S.tlo)}–${fmt(S.thi)}`;
-    $('ctrl-sum').textContent = `${bw} mm · ${ex}${ad ? ' ' + ad : ''} · R ${rt}`;
+    $('ctrl-sum').textContent = `R ${rt} · ${bw} mm · ${ex}${ad ? ' ' + ad : ''}`;
   };
   applyCollapse();
 
   // ---------- Alles ----------
+  // Hinweis über der Abdeckung, wenn das Ziel mit den gewählten Fräsern und Breiten nicht (ganz) erreichbar ist
+  const renderReach = (uAll) => {
+    const box = $('reach');
+    if (KV.covers(uAll, S.tlo, S.thi)) { box.hidden = true; return; }
+    let part = 0;
+    for (const [a, b] of uAll) { const o = Math.min(b, S.thi) - Math.max(a, S.tlo); if (o > 0) part += o; }
+    const pct = S.thi > S.tlo ? Math.floor(part / (S.thi - S.tlo) * 100) : 0;
+    const tl = S.tlo === S.thi ? `Ziel R ${fmt(S.tlo)} mm` : `Ziel R ${fmt(S.tlo)} – ${fmt(S.thi)} mm`;
+    const bw = S.bmin === S.bmax ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
+    const mit = S.added.length ? 'mit den vorhandenen Fräsern und den Ergänzungen' : 'mit den vorhandenen Fräsern';
+    const m = document.createElement('span'); m.textContent = `${tl} ist ${mit} bei ${bw} Lamelle ${pct > 0 ? `zu ${pct} % erreichbar.` : 'nicht erreichbar.'} `;
+    const h = document.createElement('span'); h.className = 'mu'; h.textContent = S.added.length ? '„Optimieren“ sucht bessere Ergänzungen.' : '„Optimieren“ schlägt Ergänzungen vor.';
+    box.replaceChildren(m, h); box.hidden = false;
+  };
+  let lastAx = null;
   const renderAll = () => {
     renderSum();
     chipRow($('chips-ex'), 'exist', false);
@@ -719,7 +762,11 @@ self.onmessage = (e) => {
     const all = [...S.exist, ...S.added];
     const grs = KV.groups(S.exist, S.added, S.bmin, S.bmax);
     const uAll = KV.cover(all, S.bmin, S.bmax), uEx = KV.cover(S.exist, S.bmin, S.bmax);
-    const ax = axisMax(uAll, $('chart').clientWidth >= 620 ? 7 : 5);
+    renderReach(uAll);
+    // während des Ziehens bleibt die Achse stehen, solange alles hineinpasst; danach wird neu skaliert
+    const need = Math.max(S.thi, ...uAll.map((q) => q[1]), 100);
+    const ax = dragging && lastAx && need <= lastAx.max ? lastAx : axisMax(uAll, $('chart').clientWidth >= 620 ? 7 : 5);
+    lastAx = ax;
     renderOpt();
     renderChart(grs, uAll, uEx, ax);
     renderScenarios(grs, uAll);
@@ -732,15 +779,14 @@ self.onmessage = (e) => {
   });
   // gespeicherte Werte prüfen: außerhalb der Regler zurück auf Standard, sonst auf das Raster
   const okRange = (lo, hi, mn, mx, gap) => isFinite(lo) && isFinite(hi) && lo >= mn && hi <= mx && hi - lo >= gap;
-  if (!okRange(S.tlo, S.thi, 50, 5000, 0)) { S.tlo = 1000; S.thi = 2000; }
+  if (!okRange(S.tlo, S.thi, 30, 5000, 0)) { S.tlo = 1000; S.thi = 2000; }
   S.tlo = Math.round(S.tlo); S.thi = Math.max(Math.round(S.thi), S.tlo);
   if (!okRange(S.bmin, S.bmax, 20, 60, 0)) { S.bmin = 20; S.bmax = 40; }
   S.bmin = Math.round(S.bmin * 10) / 10; S.bmax = Math.max(Math.round(S.bmax * 10) / 10, S.bmin);
-  tLo.value = S.tlo; tHi.value = S.thi; bwLo.value = S.bmin; bwHi.value = S.bmax;
   S.step = [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1].includes(S.step) ? S.step : 0.5;
   S.nmax = [1, 2, 3, 4, 5].includes(S.nmax) ? S.nmax : 3;
   if (!(S.amin >= 0 && S.amax <= 32 && S.amax - S.amin >= 0.5)) { S.amin = 10; S.amax = 20; }
-  S.amin = Math.round(S.amin * 2) / 2; S.amax = Math.round(S.amax * 2) / 2; aLo.value = S.amin; aHi.value = S.amax;
+  S.amin = Math.round(S.amin * 2) / 2; S.amax = Math.round(S.amax * 2) / 2;
   renderAngles();
   renderStep();
   renderN();
