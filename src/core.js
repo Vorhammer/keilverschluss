@@ -291,10 +291,11 @@ const KVF = () => {
   const STEPS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10];
   const niceUp = (v) => { const e = Math.pow(10, Math.floor(Math.log10(v))), m = v / e; for (const s of STEPS) if (m <= s * 1.0001) return s * e; return 10 * e; };
   const niceDown = (v) => { const e = Math.pow(10, Math.floor(Math.log10(v))), m = v / e; let b = 1; for (const s of STEPS) if (s <= m * 1.0001) b = s; return b * e; };
-  const scenarioRadii = (u, n = 12) => {
+  const scenarioRadii = (u, n = 12, points = false) => {
     if (!u.length) return [];
-    // nur einzelne Radien (Lamellenbreite auf einen Wert gestellt): genau diese zeigen, bei mehr als n gleichmäßig ausgewählt
-    if (u.every(([a, b]) => b - a < 1e-6 * Math.max(a, 1))) {
+    // Lamellenbreite auf einem Wert: nur die einzelnen Radien zeigen, ungerundet, bei mehr als n gleichmäßig ausgewählt.
+    // Der Anfang jedes Eintrags ist immer der Radius eines Paars, auch wenn union fast gleiche Radien zusammengefasst hat.
+    if (points) {
       const pts = u.map(([a]) => a);
       return pts.length <= n ? pts : Array.from({ length: n }, (_, k) => pts[Math.round(k * (pts.length - 1) / (n - 1))]);
     }

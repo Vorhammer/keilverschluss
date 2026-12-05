@@ -101,6 +101,7 @@ h2 { position: relative; }
 
 /* Paare für einen einzelnen Zielradius */
 .rlist { display: grid; grid-template-columns: max-content max-content 1fr; gap: 6px 20px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.rlist[hidden] { display: none; }
 .rlist .rhead { grid-column: 1 / -1; margin-bottom: 2px; }
 .rrow { display: contents; font-size: 13px; }
 .rrow .rp { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }

@@ -87,7 +87,7 @@
   };
   const onWidth = (which) => {
     let a = +bwLo.value, b = +bwHi.value;
-    if (a > b) { if (which === 'lo') a = b; else b = a; bwLo.value = a; bwHi.value = b; }
+    if (a > b) { if (which === 'lo') b = a; else a = b; bwLo.value = a; bwHi.value = b; }
     S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll();
   };
   bwLo.addEventListener('input', () => onWidth('lo'));
@@ -207,7 +207,7 @@
   };
   const onTarget = (which) => {
     let lo = +tLo.value, hi = +tHi.value;
-    if (lo > hi) { if (which === 'lo') lo = hi; else hi = lo; tLo.value = lo; tHi.value = hi; }
+    if (lo > hi) { if (which === 'lo') hi = lo; else lo = hi; tLo.value = lo; tHi.value = hi; }
     S.tlo = lo; S.thi = hi; S.variants = null; cancelJob(); save(); renderTarget(); renderAll();
   };
   tLo.addEventListener('input', () => onTarget('lo'));
@@ -349,7 +349,7 @@ self.onmessage = (e) => {
 
   // ---------- Abdeckung ----------
   const renderChart = (grs, uAll, uEx, ax) => {
-    const box = $('chart');
+    const box = $('chart'), pointMode = S.bmin === S.bmax;
     const W = Math.max(box.clientWidth, 280), wide = W >= 620 || matchMedia('(min-width: 1100px)').matches;
     const lane = grs.length > 16 ? 14 : grs.length > 11 ? 16 : 22;
     const XL = wide ? 220 : 0, x1 = W - 2;
@@ -365,7 +365,10 @@ self.onmessage = (e) => {
       let xa = X(a), xb = X(b);
       // einzelne Radien (Lamellenbreite auf einem Wert) und sehr kurze Bereiche als Strich
       // als Strich ist eine Schraffur nicht lesbar: Ergänzungen dort heller statt schraffiert
-      if (xb - xa < 3) { const m = (xa + xb) / 2; xa = m - 1.5; xb = m + 1.5; if (hatched) { el('rect', { x: xa.toFixed(1), y, width: 3, height: h, fill: 'url(#rg)', 'fill-opacity': 0.45 }, g); return; } }
+      if (xb - xa < 3) {
+        if (!pointMode) { if (xb - xa < 0.5) return; }
+        else { const m = (xa + xb) / 2; xa = m - 1.5; xb = m + 1.5; if (hatched) { el('rect', { x: xa.toFixed(1), y, width: 3, height: h, fill: 'url(#rg)', 'fill-opacity': 0.45 }, g); return; } }
+      }
       el('rect', { x: xa.toFixed(1), y, width: (xb - xa).toFixed(1), height: h, fill: 'url(#rg)', 'fill-opacity': hatched ? 0.8 : 1 }, g);
       if (hatched) el('rect', { x: xa.toFixed(1), y, width: (xb - xa).toFixed(1), height: h, fill: 'url(#hatchE)' }, g);
     };
@@ -376,7 +379,7 @@ self.onmessage = (e) => {
     if (wide) txt(g, 0, y + 12, 'Gesamt', 12);
     else { txt(g, 0, y, 'Gesamt', 12); y += 10; }
     for (const [a, b] of uAll) {
-      if (b - a < 1) { bar(a, b, y, 16, !uEx.some(([c, d]) => c <= a + 1e-6 && d >= b - 1e-6)); continue; }
+      if (pointMode) { bar(a, b, y, 16, !uEx.some(([c, d]) => c <= a + 1e-6 && d >= b - 1e-6)); continue; }
       let cur = a;
       for (const [c, d] of [...uEx, [b, b]]) {
         const lo = cur, hi = Math.min(c, b);
@@ -389,7 +392,7 @@ self.onmessage = (e) => {
     // Beschriftung der Bereiche, bei Platzmangel eine Zeile tiefer
     // Beschriftung der Bereiche: neben den Balken, wenn alle sauber Platz haben, sonst gemeinsam in einer Zeile darunter
     let extra = 0;
-    const cw = 6.7, labs = uAll.map(([a, b]) => (fmt(a) === fmt(b) ? `R ${fmt(a)}` : `R ${fmt(a)} – ${fmt(b)}`)), place = [];
+    const cw = 6.7, labs = uAll.map(([a, b]) => (pointMode ? `R ${fmt(a)}` : `R ${fmt(a)} – ${fmt(b)}`)), place = [];
     let ok = wide, lastEnd = -Infinity;
     for (let i = 0; ok && i < uAll.length; i++) {
       const [a, b] = uAll[i], w = labs[i].length * cw;
@@ -404,7 +407,7 @@ self.onmessage = (e) => {
     else if (uAll.length) {
       // passt die Liste nicht in eine Zeile, nur Spanne und Anzahl
       let line = labs.join('  ·  ');
-      if (line.length * cw > x1 - XL) { const pt = uAll.every(([a, b]) => fmt(a) === fmt(b)); line = `R ${fmt(uAll[0][0])} bis ${fmt(uAll[uAll.length - 1][1])}, ${uAll.length} ${pt ? 'einzelne Radien' : 'Bereiche'}`; }
+      if (pointMode && line.length * cw > x1 - XL) line = `R ${fmt(uAll[0][0])} bis ${fmt(uAll[uAll.length - 1][1])}, ${uAll.length} einzelne Radien`;
       txt(g, XL, y + 36, line, 12, C.fg, 'start', { class: 'num' }); extra = 20;
     }
     if (!uAll.length) txt(g, XL, y + 13, 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°', 12, C.mu);
@@ -453,10 +456,11 @@ self.onmessage = (e) => {
     if (box.hidden) return;
     const R = S.tlo, ex = new Set(KV.uniq(S.exist)), rows = [];
     for (const p of KV.pairs([...S.exist, ...S.added])) {
-      const b = KV.bneed(R, p.hi, p.lo);
-      if (b < KV.bLow(BABS[0], p.hi, p.lo) - 1e-6 || b > BABS[1] + 1e-6) continue;
+      // erst auf 0,1 mm runden, dann einstufen, damit Breite und Abstand zusammenpassen
+      const b = Math.round(KV.bneed(R, p.hi, p.lo) * 10) / 10;
+      if (b < KV.bLow(BABS[0], p.hi, p.lo) - 0.05 || b > BABS[1] + 1e-9) continue;
       const lo = KV.bLow(S.bmin, p.hi, p.lo);
-      const off = b < lo - 1e-6 ? b - lo : b > S.bmax + 1e-6 ? b - S.bmax : 0;
+      const off = b < lo - 0.05 ? Math.round((b - lo) * 10) / 10 : b > S.bmax + 1e-9 ? Math.round((b - S.bmax) * 10) / 10 : 0;
       rows.push({ p, b, off, isNew: !(ex.has(p.hi) && ex.has(p.lo)) });
     }
     rows.sort((x, y) => (!!x.off - !!y.off) || (x.off ? Math.abs(x.off) - Math.abs(y.off) : x.b - y.b));
@@ -470,11 +474,11 @@ self.onmessage = (e) => {
     const mm = (v) => v.toFixed(1).replace('.', ',');
     for (const r of rows) {
       const row = document.createElement('div'); row.className = 'rrow' + (r.off ? ' out' : '');
-      const a = document.createElement('span'); a.className = 'rp'; a.appendChild(swatch(r.off ? C.hl : C.mu, r.isNew));
+      const a = document.createElement('span'); a.className = 'rp'; a.appendChild(swatch(C.mu, r.isNew));
       const t = document.createElement('span'); t.textContent = `${fd(r.p.hi)} / ${fd(r.p.lo)}`; a.appendChild(t); row.appendChild(a);
       const w = document.createElement('span'); w.className = 'rw'; w.textContent = `${mm(r.b)} mm`; row.appendChild(w);
       const o = document.createElement('span'); o.className = 'ro';
-      if (r.off) o.textContent = `(${r.off > 0 ? '+' : '−'}${mm(Math.ceil(Math.abs(r.off) * 10 - 1e-6) / 10)})`;
+      if (r.off) o.textContent = `(${r.off > 0 ? '+' : '−'}${mm(Math.abs(r.off))})`;
       row.appendChild(o);
       row.title = r.isNew ? 'braucht eine Ergänzung' : 'mit vorhandenen Fräsern';
       box.appendChild(row);
@@ -485,7 +489,7 @@ self.onmessage = (e) => {
   const renderScenarios = (grs, uAll) => {
     const box = $('scen');
     box.replaceChildren();
-    const radii = KV.scenarioRadii(uAll, 12);
+    const radii = KV.scenarioRadii(uAll, 12, S.bmin === S.bmax);
     const cells = radii.map((R) => {
       const hit = KV.best(R, grs, S.bmin, S.bmax);
       let w, b, g = null, p = null;
