@@ -188,36 +188,54 @@
   };
   dualCtl(bwLo, bwHi, BS, onWidth, (w) => (w === 'lo' ? S.bmin : S.bmax), (a, b) => { S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); });
 
+  // Detailskizze: viewBox so breit wie die Spalte (Maßstab 1:1), Beschriftung 12 px wie die übrige Schrift
   const renderDetail = () => {
-    const W = 480, Hh = 190, sc = 9, cx = 238, by = 140;
+    const W = 380, Hh = 112, sc = 6, cx = 190, by = 92;
     const s = el('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': 'Detail: Deckschicht mit Lamelle, Lamellenbreite an der Lamellenoberseite, Flankenwinkel' });
     const defs = el('defs', {}, s);
-    const pat = el('pattern', { id: 'dHatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
-    ln(pat, 0, 0, 0, 6, '#4A4A47', 1);
+    const pat = el('pattern', { id: 'dHatch', width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+    ln(pat, 0, 0, 0, 5, '#4A4A47', 1);
     const P = (x, y) => [cx + x * sc, by - y * sc];
     const poly = (q) => el('polygon', { points: q.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '), fill: 'url(#dHatch)', stroke: C.line, 'stroke-width': 1 }, s);
     const a = 15 * Math.PI / 180, h = 8, hb = 1.2, tw = 11, bw = tw - Math.tan(a) * h;
     poly([P(-17, 0), P(17, 0), P(17, -hb), P(-17, -hb)]);
     poly([P(-bw, 0), P(bw, 0), P(tw, h), P(-tw, h)]);
-    const [xa, ya] = P(-16, h / 2), [xb, yb] = P(16, h / 2);
-    ln(s, xa, ya, xb, yb, C.mu, 0.8, { 'stroke-dasharray': '8 3 2 3' });
-    txt(s, xa - 8, ya + 5, 'Mittelachse', 13, C.mu, 'end');
-    const l1 = P(-tw, h), r1 = P(tw, h), yd = P(0, h + 3.5)[1];
-    for (const [x, y] of [l1, r1]) ln(s, x, y - 4, x, yd - 6, C.mu, 0.8);
+    const [xa, ya] = P(-15, h / 2), [xb, yb] = P(15, h / 2);
+    ln(s, xa, ya, xb, yb, C.mu, 0.8, { 'stroke-dasharray': '7 3 2 3' });
+    txt(s, xa - 6, ya + 4, 'Mittelachse', 12, C.mu, 'end');
+    const l1 = P(-tw, h), r1 = P(tw, h), yd = P(0, h + 3)[1];
+    for (const [x, y] of [l1, r1]) ln(s, x, y - 3, x, yd - 4, C.mu, 0.8);
     ln(s, l1[0], yd, r1[0], yd, C.line, 1);
-    for (const x of [l1[0], r1[0]]) ln(s, x - 4, yd + 4, x + 4, yd - 4, C.line, 1.2);
-    txt(s, cx, yd - 10, 'Lamellenbreite', 15, C.fg, 'middle');
+    for (const x of [l1[0], r1[0]]) ln(s, x - 3, yd + 3, x + 3, yd - 3, C.line, 1.2);
+    txt(s, cx, yd - 7, 'Lamellenbreite', 12, C.fg, 'middle');
     const [bx, byy] = P(bw, 0), [tx, ty] = P(bw, h + 1);
     ln(s, bx, byy, tx, ty, C.mu, 0.8, { 'stroke-dasharray': '3 3' });
     const rr = 6 * sc, fx = bx + rr * Math.sin(a), fy = byy - rr * Math.cos(a);
-    el('path', { d: `M ${bx} ${byy - rr} A ${rr} ${rr} 0 0 1 ${fx.toFixed(1)} ${fy.toFixed(1)}`, fill: 'none', stroke: C.line, 'stroke-width': 1 }, s);
-    txt(s, fx + 22, fy + 8, 'Flankenwinkel', 13);
-    txt(s, P(17, 0)[0] + 10, P(0, -hb / 2)[1] + 5, 'Deckschicht', 13, C.mu);
-    const [lx, ly] = P(-(bw + (tw - bw) * 0.8) - 0.3, h * 0.8);
-    ln(s, lx, ly, lx - 40, ly, C.mu, 0.8);
-    txt(s, lx - 46, ly + 5, 'Lamelle', 13, C.mu, 'end');
+    el('path', { d: `M ${bx.toFixed(1)} ${(byy - rr).toFixed(1)} A ${rr} ${rr} 0 0 1 ${fx.toFixed(1)} ${fy.toFixed(1)}`, fill: 'none', stroke: C.line, 'stroke-width': 1 }, s);
+    txt(s, fx + 14, fy + 6, 'Flankenwinkel', 12);
+    txt(s, P(17, 0)[0] + 8, P(0, -hb / 2)[1] + 4, 'Deckschicht', 12, C.mu);
+    const [lx, ly] = P(-(bw + (tw - bw) * 0.85) - 0.3, h * 0.92);
+    ln(s, lx, ly, lx - 26, ly, C.mu, 0.8);
+    txt(s, lx - 31, ly + 4, 'Lamelle', 12, C.mu, 'end');
+    // sichtbare Ausdehnung: von der Oberlänge der Beschriftung „Lamellenbreite“ bis zur Unterkante der Deckschicht
+    s.dataset.ink = `${(yd - 7 - 9.6).toFixed(1)} ${(P(0, -hb)[1] + 1).toFixed(1)}`;
     $('detail').replaceChildren(s);
     $('detail-tip').replaceChildren(s.cloneNode(true));
+    placeDetail();
+  };
+  // Desktop: viewBox auf das Sichtbare beschneiden und die Skizze mittig zwischen Reglerlinie und Trennlinie darunter setzen
+  const DG = 40;
+  const placeDetail = () => {
+    const d = $('detail'), sv = d.querySelector('svg'), sec = $('s-vorgaben');
+    if (!sv || !matchMedia('(min-width: 1100px)').matches) { d.style.marginTop = ''; sec.style.paddingBottom = ''; return; }
+    if (!sv.dataset.cut) { const [t, b] = sv.dataset.ink.split(' ').map(Number); sv.setAttribute('viewBox', `0 ${t} 380 ${(b - t).toFixed(1)}`); sv.dataset.cut = '1'; }
+    const tr = sec.querySelectorAll('.ctl')[1].querySelector('.track');
+    d.style.marginTop = '0px';
+    const gap = sv.getBoundingClientRect().top - tr.getBoundingClientRect().top;
+    d.style.marginTop = (DG - gap) + 'px'; sec.style.paddingBottom = DG + 'px';
+    // nachmessen: unten genauso viel Luft wie oben (Rest aus Zeilenhöhe und Rundung)
+    const up = sv.getBoundingClientRect().top - tr.getBoundingClientRect().top, down = sec.getBoundingClientRect().bottom - sv.getBoundingClientRect().bottom;
+    sec.style.paddingBottom = (DG + up - down) + 'px';
   };
 
   // ---------- Fräser ----------
@@ -417,7 +435,7 @@ self.onmessage = (e) => {
   const busy = (kind) => {
     running = kind;
     optBtn.disabled = kind !== null;
-    optBtn.textContent = kind === 'opt' ? 'rechnet …' : 'Optimieren';
+    optBtn.textContent = kind === 'opt' ? 'rechnet …' : 'Fräser vorschlagen';
   };
   const onResult = (d) => {
     if (d.id !== job) return;
@@ -461,11 +479,12 @@ self.onmessage = (e) => {
     busy(kind);
     renderAll();
     if (worker) worker.postMessage(msg); else runSync(msg);
-    // auf dem Handy steht die Liste über den Ergebnissen, oft außerhalb des Bilds: dorthin scrollen, unter die angeheftete Steuerung
+    // auf dem Handy kann die Liste unter dem Bildrand liegen: so weit scrollen, dass sie sichtbar wird, unter der angehefteten Steuerung
     if (kind === 'opt' && !matchMedia('(min-width: 1100px)').matches) {
-      const ctrl = document.querySelector('.ctrl'), sec = $('s-opt');
-      sec.style.scrollMarginTop = (getComputedStyle(ctrl).position === 'sticky' ? ctrl.getBoundingClientRect().height : 0) + 8 + 'px';
-      sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const ctrl = document.querySelector('.ctrl'), list = $('opt-list');
+      list.style.scrollMarginTop = (getComputedStyle(ctrl).position === 'sticky' ? ctrl.getBoundingClientRect().height : 0) + 8 + 'px';
+      list.style.scrollMarginBottom = '16px';
+      requestAnimationFrame(() => list.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
     }
   };
   const runOptimize = () => start('opt');
@@ -489,18 +508,14 @@ self.onmessage = (e) => {
   };
 
   const renderOpt = () => {
-    const wide = matchMedia('(min-width: 1100px)').matches;
-    const box = $(wide ? 'opt-ctrl' : 'opt-out'), other = $(wide ? 'opt-out' : 'opt-ctrl');
-    other.replaceChildren(); box.replaceChildren();
-    $('s-opt').hidden = wide || !S.opt;
+    // je Anzahl zusätzlicher Fräser eine Zeile; die Erklärung steht in der Info-Blase bei „Ergänzen“
+    const box = $('opt-list');
+    box.replaceChildren();
     if (!S.opt) return;
-    const head = document.createElement('div'); head.className = 'small'; head.textContent = 'Optimierung: je Anzahl Fräser die schmalsten Lamellen im Mittel';
-    box.appendChild(head);
     const none = S.tlo === S.thi ? 'nicht erreichbar' : 'deckt nichts ab';
     const desc = (r) => r.cov > 0 && S.tlo === S.thi ? `Lamelle ${mm1(Math.ceil(r.mean * 10 - 1e-6) / 10)} mm` : r.cov > 0 ? `Ø ${r.mean.toFixed(1).replace('.', ',')} mm · max ${wUp(r.worst)} mm` + (r.cov < 1 ? ` · deckt ${Math.floor(r.cov * 100)} %` : '') : none;
     const line = (k, content) => { const row = document.createElement('div'); row.className = 'orow'; const s = document.createElement('span'); s.className = 'small num'; s.textContent = k; row.appendChild(s); row.appendChild(content); box.appendChild(row); };
     const txtEl = (t) => { const e = document.createElement('span'); e.className = 'msg'; e.textContent = t; return e; };
-    line('0', txtEl('nur vorhandene: ' + desc(S.opt.base)));
     let prev = S.opt.base;
     for (let n = 1; n <= S.opt.nmax; n++) {
       const r = S.opt.rows[n - 1];
@@ -526,7 +541,7 @@ self.onmessage = (e) => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'vbtn';
         const t0 = document.createElement('span'); t0.textContent = `ganz erreichbar mit Lamelle bis ${wd.bmax} mm`; b.appendChild(t0);
         for (const c of combo) { b.appendChild(swatch(colfor(c), true)); const t = document.createElement('span'); t.textContent = '+' + fd(c); b.appendChild(t); }
-        b.title = 'übernimmt die Lamellenbreite und rechnet die Optimierung neu';
+        b.title = 'übernimmt die Lamellenbreite und sucht die Vorschläge neu';
         b.addEventListener('click', () => { S.bmax = wd.bmax; S.added = [...combo]; save(); renderWidth(); start('opt'); });
         row.appendChild(b);
       }
@@ -604,17 +619,17 @@ self.onmessage = (e) => {
       if (wide) {
         mark(0, y + 10, grp.isNew);
         el('title', {}, txt(g, 18, y + 10, pairShort(grp), 12, C.mu)).textContent = pairTxt(grp);
-        txt(g, XL - 14, y + 10, `Knick ${fd(grp.d)}`, 11, C.mu, 'end');
+        txt(g, XL - 14, y + 10, `Knick ${fd(grp.d)}`, 12, C.mu, 'end');
       } else {
         mark(0, y + 2, grp.isNew);
-        txt(g, 18, y + 2, `Knick ${fd(grp.d)}  ·  ${pairShort(grp)}`, 11, C.mu);
+        txt(g, 18, y + 2, `Knick ${fd(grp.d)}  ·  ${pairShort(grp)}`, 12, C.mu);
         y += 10;
       }
       const uN = KV.union(grp.pairs.filter((p) => p.isNew).map((p) => p.range));
       const uO = KV.union(grp.pairs.filter((p) => !p.isNew).map((p) => p.range));
       for (const [p, q] of uN) bar(p, q, y, 10, true);
       for (const [p, q] of uO) bar(p, q, y, 10, false);
-      if (!uN.length && !uO.length) txt(g, XL, y + 9, 'Lamelle zu schmal für diese Flanken', 11, C.mu);
+      if (!uN.length && !uO.length) txt(g, XL, y + 9, 'Lamelle zu schmal für diese Flanken', 12, C.mu);
       y += wide ? lane : 30;
     }
     const yax = y + 2;
@@ -622,13 +637,13 @@ self.onmessage = (e) => {
     if (S.tlo === S.thi) ln(gTarget, X(S.tlo), top - 22, X(S.tlo), yax - 8, C.fg, 1, { 'stroke-dasharray': '3 4' });
     else el('rect', { x: X(S.tlo).toFixed(1), y: top - 22, width: Math.max(X(S.thi) - X(S.tlo), 1).toFixed(1), height: yax - top + 14, fill: '#FFFFFF', 'fill-opacity': 0.04, stroke: C.mu, 'stroke-width': 0.8, 'stroke-dasharray': '3 4' }, gTarget);
     // am rechten Rand links neben die Linie
-    if (S.tlo === S.thi && X(S.tlo) > x1 - 40) txt(gTarget, X(S.tlo) - 6, top - 28, 'Ziel', 11, C.mu, 'end'); else txt(gTarget, X(S.tlo) + 6, top - 28, 'Ziel', 11, C.mu);
+    if (S.tlo === S.thi && X(S.tlo) > x1 - 40) txt(gTarget, X(S.tlo) - 6, top - 28, 'Ziel', 12, C.mu, 'end'); else txt(gTarget, X(S.tlo) + 6, top - 28, 'Ziel', 12, C.mu);
     for (let t = 0; t <= ax.max; t += ax.step) {
       ln(gGrid, X(t), top - 16, X(t), yax, C.grid, 1);
       const anchor = t === 0 && !wide ? 'start' : t === ax.max ? 'end' : 'middle';
-      txt(g, X(t), yax + 20, fmt(t), 11, C.mu, anchor);
+      txt(g, X(t), yax + 20, fmt(t), 12, C.mu, anchor);
     }
-    txt(g, x1, yax + 42, 'R auf Mittelachse in mm', 11, C.mu, 'end');
+    txt(g, x1, yax + 42, 'R auf Mittelachse in mm', 12, C.mu, 'end');
     const Hh = yax + 52;
     s.setAttribute('viewBox', `0 0 ${W} ${Hh}`); s.setAttribute('height', Hh);
     box.replaceChildren(s);
@@ -726,21 +741,27 @@ self.onmessage = (e) => {
     }
   };
 
-  // ---------- Steuerung einklappen (Handy) ----------
-  const ctrl = document.querySelector('.ctrl'), bars = [$('ctrl-head')];
-  let collapsed = false;
-  try { collapsed = localStorage.getItem('kv-collapsed') === '1'; } catch (e) { /* ohne Speicher */ }
-  const applyCollapse = () => {
-    ctrl.classList.toggle('collapsed', collapsed);
-    for (const b of bars) { b.setAttribute('aria-expanded', collapsed ? 'false' : 'true'); b.setAttribute('aria-label', collapsed ? 'Steuerung ausklappen' : 'Steuerung einklappen'); }
+  // ---------- Vorgaben und Ergänzen ein- und ausklappen (Handy) ----------
+  // Vorgaben startet offen, Ergänzen zu; der letzte Zustand bleibt gespeichert
+  const accordion = (box, head, key, name, dflt) => {
+    let closed = dflt;
+    try { const v = localStorage.getItem(key); if (v !== null) closed = v === '1'; } catch (e) { /* ohne Speicher */ }
+    const apply = () => {
+      box.classList.toggle('collapsed', closed);
+      head.setAttribute('aria-expanded', closed ? 'false' : 'true');
+      head.setAttribute('aria-label', `${name} ${closed ? 'ausklappen' : 'einklappen'}`);
+    };
+    head.addEventListener('click', () => { closed = !closed; try { localStorage.setItem(key, closed ? '1' : '0'); } catch (e) { /* egal */ } apply(); });
+    apply();
   };
-  for (const b of bars) b.addEventListener('click', () => { collapsed = !collapsed; try { localStorage.setItem('kv-collapsed', collapsed ? '1' : '0'); } catch (e) { /* egal */ } applyCollapse(); });
+  accordion(document.querySelector('.ctrl'), $('ctrl-head'), 'kv-collapsed', 'Vorgaben', false);
+  accordion($('s-erg'), $('erg-head'), 'kv-erg-collapsed', 'Ergänzen', true);
   const renderSum = () => {
     const ex = KV.uniq(S.exist).map(fd).join(' '), ad = KV.uniq(S.added).map((c) => '+' + fd(c)).join(' ');
     const bw = S.bmin === S.bmax ? fw(S.bmin) : `${fw(S.bmin)} – ${fw(S.bmax)}`, rt = S.tlo === S.thi ? fmt(S.tlo) : `${fmt(S.tlo)} – ${fmt(S.thi)}`;
     $('ctrl-sum').textContent = `R ${rt} · ${bw} mm · ${ex}${ad ? ' ' + ad : ''}`;
+    $('erg-sum').textContent = `${ad || 'noch keine Ergänzung'} · ${$('a-val').textContent}`;
   };
-  applyCollapse();
 
   // ---------- Alles ----------
   // Hinweis über der Abdeckung, wenn das Ziel mit den gewählten Fräsern und Breiten nicht (ganz) erreichbar ist
@@ -769,8 +790,8 @@ self.onmessage = (e) => {
     }
     const m = document.createElement('span'); m.textContent = msg + ' ';
     const parts = [m];
-    // der Verweis auf Optimieren entfällt, sobald eine Optimierung da ist
-    if (opt && !S.opt) { const h = document.createElement('span'); h.className = 'mu'; h.textContent = S.added.length ? '„Optimieren“ sucht bessere Ergänzungen.' : '„Optimieren“ schlägt Ergänzungen vor.'; parts.push(h); }
+    // der Verweis auf die Vorschläge entfällt, sobald welche da sind
+    if (opt && !S.opt) { const h = document.createElement('span'); h.className = 'mu'; h.textContent = S.added.length ? '„Fräser vorschlagen“ unter „Ergänzen“ sucht bessere Ergänzungen.' : '„Fräser vorschlagen“ unter „Ergänzen“ hilft weiter.'; parts.push(h); }
     box.replaceChildren(...parts); box.hidden = false;
   };
   // Marken am Zielradius-Regler an ihrer logarithmischen Lage
@@ -822,4 +843,8 @@ self.onmessage = (e) => {
     if (Math.abs(w - lastW) < 2) return; lastW = w;
     clearTimeout(rt); rt = setTimeout(renderAll, 80);
   }).observe($('chart'));
+  // Skizze neu setzen, wenn sich die Spalte ändert (Desktop ↔ Handy, Schrift geladen)
+  let pd = 0;
+  new ResizeObserver(() => { cancelAnimationFrame(pd); pd = requestAnimationFrame(placeDetail); }).observe($('s-vorgaben'));
+  if (document.fonts) document.fonts.ready.then(placeDetail);
 })();
