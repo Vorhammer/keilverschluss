@@ -651,7 +651,13 @@ self.onmessage = (e) => {
       if (pointMode && line.length * cw > x1 - XL) line = `R ${fmt(uAll[0][0])} bis ${fmt(uAll[uAll.length - 1][1])}, ${uAll.length} einzelne Radien`;
       txt(g, XL, y + 36, line, 11, C.fg, 'start', { class: 'num' }); extra = 20;
     }
-    if (!uAll.length) txt(g, XL, y + 13, noPairMsg().replace(/\.$/, ''), 11, C.mu);
+    if (!uAll.length) {
+      // Meldung ohne Paar: nach Wörtern umbrechen, damit sie auch schmal ganz lesbar bleibt
+      const words = noPairMsg().replace(/\.$/, '').split(' '), lines = [''];
+      for (const w of words) { const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w; if (t.length * cw > x1 - XL && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; }
+      lines.forEach((l, i) => txt(g, XL, y + 13 + i * 16, l, 11, C.mu));
+      extra = (lines.length - 1) * 16;
+    }
     y += (wide ? 34 : 40) + extra;
     ln(g, 0, y - 14, x1, y - 14, C.rule, 1);
     for (const grp of grs) {
@@ -782,7 +788,7 @@ self.onmessage = (e) => {
     const nOk = cells.filter((c) => !c.grey).length;
     $('scen-sum').textContent = single ? (nOk ? `${nOk} ${nOk === 1 ? 'Fräserpaar' : 'Fräserpaare'} für R ${fmt(S.tlo)}` : `kein Fräserpaar für R ${fmt(S.tlo)}`) : (cells.length ? `${cells.length} ${cells.length === 1 ? 'Radius' : 'Radien'}` : 'keine Radien');
     if (!cells.length) {
-      const m = document.createElement('div'); m.className = 'msg'; if (single) m.style.gridColumn = '1 / -1';
+      const m = document.createElement('div'); m.className = 'msg'; m.style.gridColumn = '1 / -1';
       m.textContent = single && KV.pairs([...S.exist, ...S.added]).length ? `R ${fmt(S.tlo)} mm ist ${S.lock !== null ? `mit festgesetztem ${fd(S.lock)}` : 'mit diesen Fräsern'} auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.` : noPairMsg();
       box.appendChild(m);
     }
