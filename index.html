@@ -26,24 +26,24 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 12px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 11px; line-height: 1.4; -webkit-font-smoothing: antialiased; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
 .page { max-width: none; margin: 0 auto; padding-left: var(--gl); padding-right: var(--gr); padding-block: 8px 48px; }
 .layout { display: grid; grid-template-columns: 1fr; }
 .ctrl, .out { min-width: 0; }
 section { padding-block: 16px 20px; border-top: 1px solid var(--rule); min-width: 0; }
 h2 { font-weight: 400; font-size: 24px; letter-spacing: -0.02em; line-height: 1; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
-.lbl { color: var(--mu); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; position: relative; }
+.lbl { color: var(--mu); font-size: 11px; display: inline-flex; align-items: center; gap: 6px; position: relative; }
 h2 { position: relative; }
 .val { font-weight: 400; font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.small { font-size: 12px; color: var(--mu); }
+.small { font-size: 11px; color: var(--mu); }
 .num { font-variant-numeric: tabular-nums; }
-.hint { color: var(--mu); font-size: 12px; margin-left: auto; font-weight: 400; letter-spacing: 0; }
+.hint { color: var(--mu); font-size: 11px; margin-left: auto; font-weight: 400; letter-spacing: 0; }
 
 /* Info-Bubble */
 .info { position: static; display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--mu); border-radius: 50%; font-size: 9px; font-weight: 500; color: var(--mu); cursor: help; letter-spacing: 0; flex: none; }
 .info:focus-visible { outline: 1px solid var(--fg); outline-offset: 2px; }
-.info .tip { display: none; position: absolute; top: calc(100% + 8px); left: 0; width: min(340px, calc(100vw - 32px)); background: var(--bubble); border: 1px solid var(--rule); color: var(--fg); padding: 12px 14px; font-size: 12px; line-height: 1.5; font-weight: 400; z-index: 30; text-align: left; }
+.info .tip { display: none; position: absolute; top: calc(100% + 8px); left: 0; width: min(340px, calc(100vw - 32px)); background: var(--bubble); border: 1px solid var(--rule); color: var(--fg); padding: 12px 14px; font-size: 11px; line-height: 1.5; font-weight: 400; z-index: 30; text-align: left; }
 @media (hover: hover) { .info:hover .tip { display: block; } }
 .info:focus-visible .tip, .info.open .tip { display: block; }
 .tip svg { display: block; width: 100%; height: auto; margin-top: 10px; }
@@ -101,57 +101,59 @@ h2 { position: relative; }
 .val .addform input.vin { width: 11ch; font-size: inherit; }
 .val.open { white-space: normal; min-width: 0; }
 .val.open .addform { flex-wrap: wrap; justify-content: flex-end; }
-.val .addform .vhint { flex-basis: 100%; text-align: right; font-size: 12px; color: var(--mu); line-height: 1.3; }
+.val .addform .vhint { flex-basis: 100%; text-align: right; font-size: 11px; color: var(--mu); line-height: 1.3; }
 .val .addform .vhint:empty { display: none; }
-.ticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--mu); margin-top: -4px; }
 .detail svg { width: 100%; height: auto; display: block; }
+
+/* Regler im Fluss nur so hoch wie die Pille: so zählt die Pille als Kante für die Abstände; die Griff-Fläche ragt unsichtbar darüber hinaus */
+.ctrl .dual, .erg .dual { --hit: 7px; height: calc(var(--gh) + 2 * var(--hit)); margin-block: calc(-1 * var(--hit)); }
+.ctrl .dual input[type=range], .erg .dual input[type=range] { height: 100%; }
+.ctrl .dual .track, .erg .dual .track { top: calc(50% - 0.5px); }
+.ctrl .dual .fill, .erg .dual .fill { top: calc(50% - 1px); }
 
 /* Fräser */
 .row { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 8px; padding-block: 8px; border-bottom: 1px solid var(--rule); min-height: 44px; }
 /* die letzte Fräserzeile sitzt mittig zwischen ihren Linien; die untere liefert der nächste Bereich */
 #s-fraeser { padding-bottom: 0; }
 #s-fraeser .row:last-of-type { border-bottom: 0; }
-.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; }
-.chip { display: inline-flex; align-items: center; gap: 6px; }
+/* jede Fräser-Zeile ist gleich hoch, damit auch umbrochene Einträge mittig zwischen den Linien stehen */
+.chips { --ch: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: var(--ch); }
 .chip .sw { width: 13px; height: 13px; flex: none; }
 .chip .v { font-weight: 400; font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; }
 .x { background: none; border: 0; color: var(--mu); font-size: 14px; cursor: pointer; padding: 2px 4px; line-height: 1; }
 .x:hover, .x:focus-visible { color: var(--fg); }
 .x { padding: 6px 8px; margin: -6px -4px; }
-.undo { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 14px; background: var(--bubble); border: 1px solid var(--rule); padding: 0 6px 0 16px; font-size: 12px; color: var(--fg); white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .6); }
+.undo { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 14px; background: var(--bubble); border: 1px solid var(--rule); padding: 0 6px 0 16px; font-size: 11px; color: var(--fg); white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .6); }
 .undo[hidden] { display: none; }
 .ulink { background: none; border: 0; min-height: 44px; padding: 0 10px; color: var(--fg); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.ticks.abs { position: relative; display: block; height: 14px; --off: 12px; }
-.ticks.abs span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
-.ticks.abs span.first { transform: translateX(calc(-1 * var(--off))); }
-.ticks.abs span.last { left: auto !important; right: 0; transform: none; }
-.reach { font-size: 12px; line-height: 1.45; margin: -4px 0 12px; max-width: 70ch; }
+.reach { font-size: 11px; line-height: 1.45; margin: -4px 0 12px; max-width: 70ch; }
 .reach[hidden] { display: none; }
 .reach .mu { color: var(--mu); }
-.add { background: none; border: 0; color: var(--mu); font: inherit; font-size: 22px; font-weight: 300; line-height: 1; cursor: pointer; padding: 0 6px; display: inline-flex; align-items: center; height: 28px; }
+.add { background: none; border: 0; color: var(--mu); font: inherit; font-size: 22px; font-weight: 300; line-height: 1; cursor: pointer; padding: 0 6px; display: inline-flex; align-items: center; height: var(--ch, 28px); }
 .add .t { display: none; }
 .add:hover, .add:focus-visible { color: var(--fg); }
 .addform { display: inline-flex; align-items: center; gap: 8px; }
 .addform input { background: none; border: 0; border-bottom: 1px solid var(--fg); color: var(--fg); font: inherit; font-weight: 400; font-size: 20px; width: 64px; padding: 0 2px 2px; border-radius: 0; }
 .addform input:focus { outline: none; background: #141413; }
-.okb { background: none; border: 1px solid var(--mu); color: var(--fg); font: inherit; font-size: 12px; padding: 3px 8px; cursor: pointer; }
+.okb { background: none; border: 1px solid var(--mu); color: var(--fg); font: inherit; font-size: 11px; padding: 3px 8px; cursor: pointer; }
 
 /* Zielradius und Optimierung */
 .askrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
-.btn { background: none; border: 1px solid var(--mu); color: var(--fg); font: inherit; font-size: 12px; padding: 6px 12px; cursor: pointer; }
+.btn { background: none; border: 1px solid var(--mu); color: var(--fg); font: inherit; font-size: 11px; padding: 6px 12px; cursor: pointer; }
 .btn:hover, .btn:focus-visible { border-color: var(--fg); }
 .btn:disabled { opacity: .5; cursor: wait; }
-.vbtn { background: none; border: 1px solid var(--hl); color: var(--fg); font: inherit; font-size: 12px; padding: 5px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.vbtn { background: none; border: 1px solid var(--hl); color: var(--fg); font: inherit; font-size: 11px; padding: 5px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .vbtn .sw { width: 11px; height: 11px; flex: none; }
 .vbtn { flex-wrap: wrap; text-align: left; }
 .vbtn .w { white-space: nowrap; }
 .vbtn .w { color: var(--mu); }
 .vbtn[aria-pressed="true"] { border-color: var(--fg); }
 .vbtn:hover, .vbtn:focus-visible { border-color: var(--mu); }
-.msg { color: var(--mu); font-size: 12px; }
+.msg { color: var(--mu); font-size: 11px; }
 .raster { display: inline-flex; align-items: center; gap: 2px; margin-right: 8px; }
 .raster .lbl { margin-right: 4px; }
-.raster .val { font-size: 20px; min-width: 44px; text-align: center; }
+.raster .val { font-size: 17px; min-width: 40px; text-align: center; }
 .stp { background: none; border: 1px solid var(--hl); color: var(--fg); font: inherit; font-size: 14px; width: 28px; height: 28px; cursor: pointer; line-height: 1; }
 .stp:hover, .stp:focus-visible { border-color: var(--mu); }
 .stp:disabled { color: var(--hl); cursor: default; }
@@ -180,14 +182,14 @@ h2 { position: relative; }
 .cell .head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .cell .r, .cell .head .small { white-space: nowrap; }
 .cell .head { flex-wrap: wrap; }
-.cell .sub { font-size: 12px; color: var(--mu); margin-top: 4px; }
+.cell .sub { font-size: 11px; color: var(--mu); margin-top: 4px; }
 .cell.off .r { color: var(--mu); }
 
 /* Ein- und Ausklappen der Steuerung, nur auf dem Handy */
 .chead { display: none; background: none; border: 0; color: var(--mu); font: inherit; cursor: pointer; }
 .chead { width: 100%; align-items: center; gap: 12px; padding: 10px 0; text-align: left; }
 .chead .ttl { font-size: 17px; font-weight: 400; color: var(--fg); letter-spacing: -0.01em; flex: none; }
-.chead .sum { flex: 1; color: var(--mu) !important; min-width: 0; color: var(--fg); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.chead .sum { flex: 1; color: var(--mu) !important; min-width: 0; color: var(--fg); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .chead .chev { display: inline-grid; place-items: center; width: 28px; height: 28px; transition: transform .2s; }
 /* Handy und Tablet: Steuerung bleibt oben stehen */
 @media (max-width: 1099px) {
@@ -196,13 +198,10 @@ h2 { position: relative; }
   .ctrl h2, .ctrl .detail, .erg > h2 { display: none; }
   .ctrl .row { min-height: 36px; padding-block: 5px; }
   .ctrl .ctl, .erg .ctl { padding-block: 4px; }
-  .ctrl .ticks, .erg .ticks { display: none; }
   .ctrl .row { grid-template-columns: 78px 1fr; }
-  .ctrl .chips { gap: 2px 12px; }
+  .ctrl .chips { --ch: 26px; gap: 0 12px; }
   .ctrl .chip .v, .ctrl .val, .erg .val, .ctrl .addform input { font-size: 17px; }
   .ctrl .chip .sw { width: 11px; height: 11px; }
-  .ctrl .dual, .ctrl .dual input[type=range], .erg .dual, .erg .dual input[type=range] { height: 26px; }
-  .ctrl .dual .track, .erg .dual .track { top: 12.5px; } .ctrl .dual .fill, .erg .dual .fill { top: 12px; }
   .erg .askrow { gap: 6px; }
   .erg .btn, .erg .vbtn { padding: 5px 9px; }
   .erg .vbtn { padding: 7px 8px 7px 4px; }
@@ -216,18 +215,13 @@ h2 { position: relative; }
   .erg .ebody { padding-top: 5px; }
   .out section:first-child { border-top: 0; }
   /* Gleichmäßiger Rhythmus: zwischen allem Sichtbaren (Linie, Text, Pille, Fräserzeile) liegen überall 12 px.
-     Die Pille zählt als Kante; der Regler ist im Fluss nur so hoch wie die Pille, die Griff-Fläche ragt unsichtbar darüber hinaus.
      Die halben Pixel gleichen aus, dass die Schrift in ihrer Zeile etwas Luft über und unter den Buchstaben hat. */
-  .ctrl .dual, .erg .dual { --hit: 5px; height: calc(var(--gh) + 2 * var(--hit)); margin-block: calc(-1 * var(--hit)); }
-  .ctrl .dual input[type=range], .erg .dual input[type=range] { height: 100%; }
-  .ctrl .dual .track, .erg .dual .track { top: calc(50% - 0.5px); }
-  .ctrl .dual .fill, .erg .dual .fill { top: calc(50% - 1px); }
   .ctrl .ctl, .erg .ctl { padding-block: 0; gap: 13.5px; }
   .erg .ctl { gap: 11px; }
   .ctrl .ctl + .ctl { margin-top: 10.5px; }
   .ctrl #s-vorgaben { padding-block: 10.5px 0; }
   .ctrl #s-fraeser { padding-block: 0.5px 0; }
-  .ctrl .row { min-height: 0; padding-block: 5px; }
+  .ctrl .row { min-height: 0; padding-block: 6px; }
   .erg .ebody { padding-top: 10.5px; }
   .erg .askrow { margin-top: 12px; gap: 12px 6px; }
   .erg { padding-bottom: 12px; }
@@ -249,10 +243,13 @@ h2 { position: relative; }
   #detail-tip { display: none; }
   .ctrl section { padding-block: 12px 14px; }
   .erg { padding-bottom: 14px; }
-  .ctrl .ctl, .erg .ctl { padding-block: 5px; }
-  /* gleiche Abstände Text – Pille – Skala – nächster Text; Überschrift bis zur ersten Zeile wie bei Vorgaben */
-  .ctrl .ctl + .ctl { margin-top: -3px; }
+  /* gleiche Abstände Text – Pille – nächster Text; von der Überschrift zur ersten Zeile überall gleich */
+  .ctrl .ctl, .erg .ctl { padding-block: 0; gap: 14px; }
+  .erg .ctl { gap: 11px; }
+  .ctrl .ctl + .ctl { margin-top: 10px; }
+  .ctrl h2, .erg h2 { margin-bottom: 19px; }
   #s-fraeser h2 { margin-bottom: 5px; }
+  .erg .askrow { margin-top: 12px; }
   .erg .ebody { display: block !important; }
   .ctrl .row { min-height: 40px; padding-block: 6px; }
 }
@@ -261,7 +258,6 @@ h2 { position: relative; }
 }
 @media (pointer: coarse) {
   .x { padding: 6px 10px; margin: -6px -6px; }
-  .ctrl .chips { row-gap: 10px; }
   .stp { width: 34px; height: 34px; }
 }
 </style>
@@ -282,7 +278,6 @@ h2 { position: relative; }
             <input type="range" class="lo" id="t-lo" min="0" max="1000" step="any" value="0" aria-label="Zielradius von">
             <input type="range" class="hi" id="t-hi" min="0" max="1000" step="any" value="0" aria-label="Zielradius bis">
           </div>
-          <div class="ticks abs" id="t-ticks"></div>
         </div>
         <div class="ctl">
           <div class="top">
@@ -294,7 +289,6 @@ h2 { position: relative; }
             <input type="range" class="lo" id="bw-lo" min="0" max="1000" step="any" value="0" aria-label="Lamellenbreite von">
             <input type="range" class="hi" id="bw-hi" min="0" max="1000" step="any" value="0" aria-label="Lamellenbreite bis">
           </div>
-          <div class="ticks"><span>20</span><span>60 mm</span></div>
         </div>
         <div class="detail" id="detail"></div>
       </section>
@@ -326,7 +320,6 @@ h2 { position: relative; }
               <input type="range" class="lo" id="a-lo" min="0" max="1000" step="any" value="0" aria-label="Winkelbereich neuer Fräser von">
               <input type="range" class="hi" id="a-hi" min="0" max="1000" step="any" value="0" aria-label="Winkelbereich neuer Fräser bis">
             </div>
-            <div class="ticks"><span>0°</span><span>32°</span></div>
           </div>
           <div class="askrow">
             <span class="raster"><span class="lbl">Raster <span class="info" tabindex="0">i<span class="tip">Abstufung, in der es neue Fräser gibt. Feineres Raster erlaubt kleinere Knicke und damit größere Radien. Vorhandene Fräser sind davon nicht betroffen.</span></span></span><button class="stp" id="st-m" type="button" aria-label="Raster feiner">−</button><span class="val" id="st-v">0,5°</span><button class="stp" id="st-p" type="button" aria-label="Raster gröber">+</button></span>
@@ -926,7 +919,7 @@ const KV = KVF();
   };
   dualCtl(bwLo, bwHi, BS, onWidth, (w) => (w === 'lo' ? S.bmin : S.bmax), (a, b) => { S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); });
 
-  // Detailskizze: viewBox so breit wie die Spalte (Maßstab 1:1), Beschriftung 12 px wie die übrige Schrift
+  // Detailskizze: viewBox so breit wie die Spalte (Maßstab 1:1), Beschriftung 11 px wie die übrige kleine Schrift
   const renderDetail = () => {
     const W = 380, Hh = 112, sc = 6, cx = 190, by = 92;
     const s = el('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': 'Detail: Deckschicht mit Lamelle, Lamellenbreite an der Lamellenoberseite, Flankenwinkel' });
@@ -940,23 +933,23 @@ const KV = KVF();
     poly([P(-bw, 0), P(bw, 0), P(tw, h), P(-tw, h)]);
     const [xa, ya] = P(-15, h / 2), [xb, yb] = P(15, h / 2);
     ln(s, xa, ya, xb, yb, C.mu, 0.8, { 'stroke-dasharray': '7 3 2 3' });
-    txt(s, xa - 6, ya + 4, 'Mittelachse', 12, C.mu, 'end');
+    txt(s, xa - 6, ya + 4, 'Mittelachse', 11, C.mu, 'end');
     const l1 = P(-tw, h), r1 = P(tw, h), yd = P(0, h + 3)[1];
     for (const [x, y] of [l1, r1]) ln(s, x, y - 3, x, yd - 4, C.mu, 0.8);
     ln(s, l1[0], yd, r1[0], yd, C.line, 1);
     for (const x of [l1[0], r1[0]]) ln(s, x - 3, yd + 3, x + 3, yd - 3, C.line, 1.2);
-    txt(s, cx, yd - 7, 'Lamellenbreite', 12, C.fg, 'middle');
+    txt(s, cx, yd - 7, 'Lamellenbreite', 11, C.fg, 'middle');
     const [bx, byy] = P(bw, 0), [tx, ty] = P(bw, h + 1);
     ln(s, bx, byy, tx, ty, C.mu, 0.8, { 'stroke-dasharray': '3 3' });
     const rr = 6 * sc, fx = bx + rr * Math.sin(a), fy = byy - rr * Math.cos(a);
     el('path', { d: `M ${bx.toFixed(1)} ${(byy - rr).toFixed(1)} A ${rr} ${rr} 0 0 1 ${fx.toFixed(1)} ${fy.toFixed(1)}`, fill: 'none', stroke: C.line, 'stroke-width': 1 }, s);
-    txt(s, fx + 14, fy + 6, 'Flankenwinkel', 12);
-    txt(s, P(17, 0)[0] + 8, P(0, -hb / 2)[1] + 4, 'Deckschicht', 12, C.mu);
+    txt(s, fx + 14, fy + 6, 'Flankenwinkel', 11);
+    txt(s, P(17, 0)[0] + 8, P(0, -hb / 2)[1] + 4, 'Deckschicht', 11, C.mu);
     const [lx, ly] = P(-(bw + (tw - bw) * 0.85) - 0.3, h * 0.92);
     ln(s, lx, ly, lx - 26, ly, C.mu, 0.8);
-    txt(s, lx - 31, ly + 4, 'Lamelle', 12, C.mu, 'end');
+    txt(s, lx - 31, ly + 4, 'Lamelle', 11, C.mu, 'end');
     // sichtbare Ausdehnung: von der Oberlänge der Beschriftung „Lamellenbreite“ bis zur Unterkante der Deckschicht
-    s.dataset.ink = `${(yd - 7 - 9.6).toFixed(1)} ${(P(0, -hb)[1] + 1).toFixed(1)}`;
+    s.dataset.ink = `${(yd - 7 - 8.8).toFixed(1)} ${(P(0, -hb)[1] + 1).toFixed(1)}`;
     $('detail').replaceChildren(s);
     $('detail-tip').replaceChildren(s.cloneNode(true));
     placeDetail();
@@ -1316,8 +1309,8 @@ self.onmessage = (e) => {
     let y = 44;
     const top = y;
     // Gesamt
-    if (wide) txt(g, 0, y + 12, 'Gesamt', 12);
-    else { txt(g, 0, y, 'Gesamt', 12); y += 10; }
+    if (wide) txt(g, 0, y + 12, 'Gesamt', 11);
+    else { txt(g, 0, y, 'Gesamt', 11); y += 10; }
     for (const [a, b] of uAll) {
       if (pointMode) { bar(a, b, y, 16, !uEx.some(([c, d]) => c <= a + 1e-6 && d >= b - 1e-6)); continue; }
       let cur = a;
@@ -1343,31 +1336,31 @@ self.onmessage = (e) => {
       if (l >= 0 && l > Math.max(prevX, lastEnd) + 6) { place.push([r, 'end']); lastEnd = X(b); continue; }
       ok = false;
     }
-    if (ok) place.forEach(([x, anchor], i) => txt(g, x, y + 13, labs[i], 12, C.fg, anchor));
+    if (ok) place.forEach(([x, anchor], i) => txt(g, x, y + 13, labs[i], 11, C.fg, anchor));
     else if (uAll.length) {
       // passt die Liste nicht in eine Zeile, nur Spanne und Anzahl
       let line = labs.join('  ·  ');
       if (pointMode && line.length * cw > x1 - XL) line = `R ${fmt(uAll[0][0])} bis ${fmt(uAll[uAll.length - 1][1])}, ${uAll.length} einzelne Radien`;
-      txt(g, XL, y + 36, line, 12, C.fg, 'start', { class: 'num' }); extra = 20;
+      txt(g, XL, y + 36, line, 11, C.fg, 'start', { class: 'num' }); extra = 20;
     }
-    if (!uAll.length) txt(g, XL, y + 13, 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°', 12, C.mu);
+    if (!uAll.length) txt(g, XL, y + 13, 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°', 11, C.mu);
     y += (wide ? 34 : 40) + extra;
     ln(g, 0, y - 14, x1, y - 14, C.hl, 1);
     for (const grp of grs) {
       if (wide) {
         mark(0, y + 10, grp.isNew);
-        el('title', {}, txt(g, 18, y + 10, pairShort(grp), 12, C.mu)).textContent = pairTxt(grp);
-        txt(g, XL - 14, y + 10, `Knick ${fd(grp.d)}`, 12, C.mu, 'end');
+        el('title', {}, txt(g, 18, y + 10, pairShort(grp), 11, C.mu)).textContent = pairTxt(grp);
+        txt(g, XL - 14, y + 10, `Knick ${fd(grp.d)}`, 11, C.mu, 'end');
       } else {
         mark(0, y + 2, grp.isNew);
-        txt(g, 18, y + 2, `Knick ${fd(grp.d)}  ·  ${pairShort(grp)}`, 12, C.mu);
+        txt(g, 18, y + 2, `Knick ${fd(grp.d)}  ·  ${pairShort(grp)}`, 11, C.mu);
         y += 10;
       }
       const uN = KV.union(grp.pairs.filter((p) => p.isNew).map((p) => p.range));
       const uO = KV.union(grp.pairs.filter((p) => !p.isNew).map((p) => p.range));
       for (const [p, q] of uN) bar(p, q, y, 10, true);
       for (const [p, q] of uO) bar(p, q, y, 10, false);
-      if (!uN.length && !uO.length) txt(g, XL, y + 9, 'Lamelle zu schmal für diese Flanken', 12, C.mu);
+      if (!uN.length && !uO.length) txt(g, XL, y + 9, 'Lamelle zu schmal für diese Flanken', 11, C.mu);
       y += wide ? lane : 30;
     }
     const yax = y + 2;
@@ -1375,13 +1368,13 @@ self.onmessage = (e) => {
     if (S.tlo === S.thi) ln(gTarget, X(S.tlo), top - 22, X(S.tlo), yax - 8, C.fg, 1, { 'stroke-dasharray': '3 4' });
     else el('rect', { x: X(S.tlo).toFixed(1), y: top - 22, width: Math.max(X(S.thi) - X(S.tlo), 1).toFixed(1), height: yax - top + 14, fill: '#FFFFFF', 'fill-opacity': 0.04, stroke: C.mu, 'stroke-width': 0.8, 'stroke-dasharray': '3 4' }, gTarget);
     // am rechten Rand links neben die Linie
-    if (S.tlo === S.thi && X(S.tlo) > x1 - 40) txt(gTarget, X(S.tlo) - 6, top - 28, 'Ziel', 12, C.mu, 'end'); else txt(gTarget, X(S.tlo) + 6, top - 28, 'Ziel', 12, C.mu);
+    if (S.tlo === S.thi && X(S.tlo) > x1 - 40) txt(gTarget, X(S.tlo) - 6, top - 28, 'Ziel', 11, C.mu, 'end'); else txt(gTarget, X(S.tlo) + 6, top - 28, 'Ziel', 11, C.mu);
     for (let t = 0; t <= ax.max; t += ax.step) {
       ln(gGrid, X(t), top - 16, X(t), yax, C.grid, 1);
       const anchor = t === 0 && !wide ? 'start' : t === ax.max ? 'end' : 'middle';
-      txt(g, X(t), yax + 20, fmt(t), 12, C.mu, anchor);
+      txt(g, X(t), yax + 20, fmt(t), 11, C.mu, anchor);
     }
-    txt(g, x1, yax + 42, 'R auf Mittelachse in mm', 12, C.mu, 'end');
+    txt(g, x1, yax + 42, 'R auf Mittelachse in mm', 11, C.mu, 'end');
     const Hh = yax + 52;
     s.setAttribute('viewBox', `0 0 ${W} ${Hh}`); s.setAttribute('height', Hh);
     box.replaceChildren(s);
@@ -1532,9 +1525,6 @@ self.onmessage = (e) => {
     if (opt && !S.opt) { const h = document.createElement('span'); h.className = 'mu'; h.textContent = S.added.length ? '„Fräser vorschlagen“ unter „Ergänzen“ sucht bessere Ergänzungen.' : '„Fräser vorschlagen“ unter „Ergänzen“ hilft weiter.'; parts.push(h); }
     box.replaceChildren(...parts); box.hidden = false;
   };
-  // Marken am Zielradius-Regler an ihrer logarithmischen Lage
-  const tt = $('t-ticks');
-  tt.replaceChildren(...[30, 100, 300, 1000, 5000].map((v) => { const e = document.createElement('span'); e.textContent = v === 5000 ? '5 000 mm' : fmt(v); e.style.left = `calc(var(--off) + (100% - 2 * var(--off)) * ${RS.toT(v)})`; e.className = v === 30 ? 'first' : v === 5000 ? 'last' : ''; return e; }));
   let lastAx = null;
   const renderAll = () => {
     renderSum();

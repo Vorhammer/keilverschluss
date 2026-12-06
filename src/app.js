@@ -188,7 +188,7 @@
   };
   dualCtl(bwLo, bwHi, BS, onWidth, (w) => (w === 'lo' ? S.bmin : S.bmax), (a, b) => { S.bmin = a; S.bmax = b; S.variants = null; cancelJob(); save(); renderWidth(); renderAll(); });
 
-  // Detailskizze: viewBox so breit wie die Spalte (Maßstab 1:1), Beschriftung 12 px wie die übrige Schrift
+  // Detailskizze: viewBox so breit wie die Spalte (Maßstab 1:1), Beschriftung 11 px wie die übrige kleine Schrift
   const renderDetail = () => {
     const W = 380, Hh = 112, sc = 6, cx = 190, by = 92;
     const s = el('svg', { viewBox: `0 0 ${W} ${Hh}`, role: 'img', 'aria-label': 'Detail: Deckschicht mit Lamelle, Lamellenbreite an der Lamellenoberseite, Flankenwinkel' });
@@ -202,23 +202,23 @@
     poly([P(-bw, 0), P(bw, 0), P(tw, h), P(-tw, h)]);
     const [xa, ya] = P(-15, h / 2), [xb, yb] = P(15, h / 2);
     ln(s, xa, ya, xb, yb, C.mu, 0.8, { 'stroke-dasharray': '7 3 2 3' });
-    txt(s, xa - 6, ya + 4, 'Mittelachse', 12, C.mu, 'end');
+    txt(s, xa - 6, ya + 4, 'Mittelachse', 11, C.mu, 'end');
     const l1 = P(-tw, h), r1 = P(tw, h), yd = P(0, h + 3)[1];
     for (const [x, y] of [l1, r1]) ln(s, x, y - 3, x, yd - 4, C.mu, 0.8);
     ln(s, l1[0], yd, r1[0], yd, C.line, 1);
     for (const x of [l1[0], r1[0]]) ln(s, x - 3, yd + 3, x + 3, yd - 3, C.line, 1.2);
-    txt(s, cx, yd - 7, 'Lamellenbreite', 12, C.fg, 'middle');
+    txt(s, cx, yd - 7, 'Lamellenbreite', 11, C.fg, 'middle');
     const [bx, byy] = P(bw, 0), [tx, ty] = P(bw, h + 1);
     ln(s, bx, byy, tx, ty, C.mu, 0.8, { 'stroke-dasharray': '3 3' });
     const rr = 6 * sc, fx = bx + rr * Math.sin(a), fy = byy - rr * Math.cos(a);
     el('path', { d: `M ${bx.toFixed(1)} ${(byy - rr).toFixed(1)} A ${rr} ${rr} 0 0 1 ${fx.toFixed(1)} ${fy.toFixed(1)}`, fill: 'none', stroke: C.line, 'stroke-width': 1 }, s);
-    txt(s, fx + 14, fy + 6, 'Flankenwinkel', 12);
-    txt(s, P(17, 0)[0] + 8, P(0, -hb / 2)[1] + 4, 'Deckschicht', 12, C.mu);
+    txt(s, fx + 14, fy + 6, 'Flankenwinkel', 11);
+    txt(s, P(17, 0)[0] + 8, P(0, -hb / 2)[1] + 4, 'Deckschicht', 11, C.mu);
     const [lx, ly] = P(-(bw + (tw - bw) * 0.85) - 0.3, h * 0.92);
     ln(s, lx, ly, lx - 26, ly, C.mu, 0.8);
-    txt(s, lx - 31, ly + 4, 'Lamelle', 12, C.mu, 'end');
+    txt(s, lx - 31, ly + 4, 'Lamelle', 11, C.mu, 'end');
     // sichtbare Ausdehnung: von der Oberlänge der Beschriftung „Lamellenbreite“ bis zur Unterkante der Deckschicht
-    s.dataset.ink = `${(yd - 7 - 9.6).toFixed(1)} ${(P(0, -hb)[1] + 1).toFixed(1)}`;
+    s.dataset.ink = `${(yd - 7 - 8.8).toFixed(1)} ${(P(0, -hb)[1] + 1).toFixed(1)}`;
     $('detail').replaceChildren(s);
     $('detail-tip').replaceChildren(s.cloneNode(true));
     placeDetail();
@@ -578,8 +578,8 @@ self.onmessage = (e) => {
     let y = 44;
     const top = y;
     // Gesamt
-    if (wide) txt(g, 0, y + 12, 'Gesamt', 12);
-    else { txt(g, 0, y, 'Gesamt', 12); y += 10; }
+    if (wide) txt(g, 0, y + 12, 'Gesamt', 11);
+    else { txt(g, 0, y, 'Gesamt', 11); y += 10; }
     for (const [a, b] of uAll) {
       if (pointMode) { bar(a, b, y, 16, !uEx.some(([c, d]) => c <= a + 1e-6 && d >= b - 1e-6)); continue; }
       let cur = a;
@@ -605,31 +605,31 @@ self.onmessage = (e) => {
       if (l >= 0 && l > Math.max(prevX, lastEnd) + 6) { place.push([r, 'end']); lastEnd = X(b); continue; }
       ok = false;
     }
-    if (ok) place.forEach(([x, anchor], i) => txt(g, x, y + 13, labs[i], 12, C.fg, anchor));
+    if (ok) place.forEach(([x, anchor], i) => txt(g, x, y + 13, labs[i], 11, C.fg, anchor));
     else if (uAll.length) {
       // passt die Liste nicht in eine Zeile, nur Spanne und Anzahl
       let line = labs.join('  ·  ');
       if (pointMode && line.length * cw > x1 - XL) line = `R ${fmt(uAll[0][0])} bis ${fmt(uAll[uAll.length - 1][1])}, ${uAll.length} einzelne Radien`;
-      txt(g, XL, y + 36, line, 12, C.fg, 'start', { class: 'num' }); extra = 20;
+      txt(g, XL, y + 36, line, 11, C.fg, 'start', { class: 'num' }); extra = 20;
     }
-    if (!uAll.length) txt(g, XL, y + 13, 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°', 12, C.mu);
+    if (!uAll.length) txt(g, XL, y + 13, 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°', 11, C.mu);
     y += (wide ? 34 : 40) + extra;
     ln(g, 0, y - 14, x1, y - 14, C.hl, 1);
     for (const grp of grs) {
       if (wide) {
         mark(0, y + 10, grp.isNew);
-        el('title', {}, txt(g, 18, y + 10, pairShort(grp), 12, C.mu)).textContent = pairTxt(grp);
-        txt(g, XL - 14, y + 10, `Knick ${fd(grp.d)}`, 12, C.mu, 'end');
+        el('title', {}, txt(g, 18, y + 10, pairShort(grp), 11, C.mu)).textContent = pairTxt(grp);
+        txt(g, XL - 14, y + 10, `Knick ${fd(grp.d)}`, 11, C.mu, 'end');
       } else {
         mark(0, y + 2, grp.isNew);
-        txt(g, 18, y + 2, `Knick ${fd(grp.d)}  ·  ${pairShort(grp)}`, 12, C.mu);
+        txt(g, 18, y + 2, `Knick ${fd(grp.d)}  ·  ${pairShort(grp)}`, 11, C.mu);
         y += 10;
       }
       const uN = KV.union(grp.pairs.filter((p) => p.isNew).map((p) => p.range));
       const uO = KV.union(grp.pairs.filter((p) => !p.isNew).map((p) => p.range));
       for (const [p, q] of uN) bar(p, q, y, 10, true);
       for (const [p, q] of uO) bar(p, q, y, 10, false);
-      if (!uN.length && !uO.length) txt(g, XL, y + 9, 'Lamelle zu schmal für diese Flanken', 12, C.mu);
+      if (!uN.length && !uO.length) txt(g, XL, y + 9, 'Lamelle zu schmal für diese Flanken', 11, C.mu);
       y += wide ? lane : 30;
     }
     const yax = y + 2;
@@ -637,13 +637,13 @@ self.onmessage = (e) => {
     if (S.tlo === S.thi) ln(gTarget, X(S.tlo), top - 22, X(S.tlo), yax - 8, C.fg, 1, { 'stroke-dasharray': '3 4' });
     else el('rect', { x: X(S.tlo).toFixed(1), y: top - 22, width: Math.max(X(S.thi) - X(S.tlo), 1).toFixed(1), height: yax - top + 14, fill: '#FFFFFF', 'fill-opacity': 0.04, stroke: C.mu, 'stroke-width': 0.8, 'stroke-dasharray': '3 4' }, gTarget);
     // am rechten Rand links neben die Linie
-    if (S.tlo === S.thi && X(S.tlo) > x1 - 40) txt(gTarget, X(S.tlo) - 6, top - 28, 'Ziel', 12, C.mu, 'end'); else txt(gTarget, X(S.tlo) + 6, top - 28, 'Ziel', 12, C.mu);
+    if (S.tlo === S.thi && X(S.tlo) > x1 - 40) txt(gTarget, X(S.tlo) - 6, top - 28, 'Ziel', 11, C.mu, 'end'); else txt(gTarget, X(S.tlo) + 6, top - 28, 'Ziel', 11, C.mu);
     for (let t = 0; t <= ax.max; t += ax.step) {
       ln(gGrid, X(t), top - 16, X(t), yax, C.grid, 1);
       const anchor = t === 0 && !wide ? 'start' : t === ax.max ? 'end' : 'middle';
-      txt(g, X(t), yax + 20, fmt(t), 12, C.mu, anchor);
+      txt(g, X(t), yax + 20, fmt(t), 11, C.mu, anchor);
     }
-    txt(g, x1, yax + 42, 'R auf Mittelachse in mm', 12, C.mu, 'end');
+    txt(g, x1, yax + 42, 'R auf Mittelachse in mm', 11, C.mu, 'end');
     const Hh = yax + 52;
     s.setAttribute('viewBox', `0 0 ${W} ${Hh}`); s.setAttribute('height', Hh);
     box.replaceChildren(s);
@@ -794,9 +794,6 @@ self.onmessage = (e) => {
     if (opt && !S.opt) { const h = document.createElement('span'); h.className = 'mu'; h.textContent = S.added.length ? '„Fräser vorschlagen“ unter „Ergänzen“ sucht bessere Ergänzungen.' : '„Fräser vorschlagen“ unter „Ergänzen“ hilft weiter.'; parts.push(h); }
     box.replaceChildren(...parts); box.hidden = false;
   };
-  // Marken am Zielradius-Regler an ihrer logarithmischen Lage
-  const tt = $('t-ticks');
-  tt.replaceChildren(...[30, 100, 300, 1000, 5000].map((v) => { const e = document.createElement('span'); e.textContent = v === 5000 ? '5 000 mm' : fmt(v); e.style.left = `calc(var(--off) + (100% - 2 * var(--off)) * ${RS.toT(v)})`; e.className = v === 30 ? 'first' : v === 5000 ? 'last' : ''; return e; }));
   let lastAx = null;
   const renderAll = () => {
     renderSum();
