@@ -220,7 +220,10 @@
     // sichtbare Ausdehnung: von der Oberlänge der Beschriftung „Lamellenbreite“ bis zur Unterkante der Deckschicht
     s.dataset.ink = `${(yd - 7 - 8.8).toFixed(1)} ${(P(0, -hb)[1] + 1).toFixed(1)}`;
     $('detail').replaceChildren(s);
-    $('detail-tip').replaceChildren(s.cloneNode(true));
+    // in der Info-Blase auf die Zeichnung samt Beschriftung zuschneiden, damit die Schrift möglichst wenig verkleinert wird
+    const tip = s.cloneNode(true), [it, ib] = s.dataset.ink.split(' ').map(Number);
+    tip.setAttribute('viewBox', `26 ${it} 342 ${(ib - it).toFixed(1)}`);
+    $('detail-tip').replaceChildren(tip);
     placeDetail();
   };
   // Desktop: viewBox auf das Sichtbare beschneiden und die Skizze mittig zwischen Reglerlinie und Trennlinie darunter setzen
@@ -282,7 +285,7 @@
       ch.appendChild(x);
       box.appendChild(ch);
     }
-    const add = document.createElement('button'); add.className = 'add'; add.type = 'button'; add.innerHTML = '+<span class="t"> Fräser</span>'; add.setAttribute('aria-label', 'Fräser hinzufügen');
+    const add = document.createElement('button'); add.className = 'add'; add.type = 'button'; add.innerHTML = '+<span class="t"> Fräser</span>'; add.setAttribute('aria-label', list === 'exist' ? 'vorhandenen Fräser hinzufügen' : 'Ergänzung hinzufügen');
     add.addEventListener('click', () => {
       const f = document.createElement('span'); f.className = 'addform';
       const i = document.createElement('input'); i.type = 'text'; i.inputMode = 'decimal'; i.placeholder = '°'; i.setAttribute('aria-label', 'Flankenwinkel in Grad');
@@ -444,7 +447,7 @@ self.onmessage = (e) => {
       else if (d.needWide) S.opt.needWide = true;
       else if ('wide' in d) S.opt.wide = d.wide;
       else S.opt.rows[d.n - 1] = d.r;
-      renderAll(); return;
+      renderAll(); showList(); return;
     }
   };
   const runSync = (msg) => {
@@ -479,13 +482,18 @@ self.onmessage = (e) => {
     busy(kind);
     renderAll();
     if (worker) worker.postMessage(msg); else runSync(msg);
-    // auf dem Handy kann die Liste unter dem Bildrand liegen: so weit scrollen, dass sie sichtbar wird, unter der angehefteten Steuerung
-    if (kind === 'opt' && !matchMedia('(min-width: 1100px)').matches) {
-      const ctrl = document.querySelector('.ctrl'), list = $('opt-list');
-      list.style.scrollMarginTop = (getComputedStyle(ctrl).position === 'sticky' ? ctrl.getBoundingClientRect().height : 0) + 8 + 'px';
-      list.style.scrollMarginBottom = '16px';
-      requestAnimationFrame(() => list.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
-    }
+    if (kind === 'opt') { followList = true; showList(); }
+  };
+  // auf dem Handy kann die Liste unter dem Bildrand liegen: so weit scrollen, dass sie sichtbar wird, unter der angehefteten Steuerung.
+  // Die Liste wächst, während gerechnet wird; deshalb wird nach jeder neuen Zeile nachgezogen, bis die Rechnung fertig ist.
+  let followList = false;
+  const showList = () => {
+    if (!followList || matchMedia('(min-width: 1100px)').matches) return;
+    if (!running) followList = false;
+    const ctrl = document.querySelector('.ctrl'), list = $('opt-list');
+    list.style.scrollMarginTop = (getComputedStyle(ctrl).position === 'sticky' ? ctrl.getBoundingClientRect().height : 0) + 8 + 'px';
+    list.style.scrollMarginBottom = '16px';
+    requestAnimationFrame(() => list.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   };
   const runOptimize = () => start('opt');
   // jede Eingabeänderung verwirft eine laufende Rechnung und das Optimierungsergebnis
@@ -614,7 +622,7 @@ self.onmessage = (e) => {
     }
     if (!uAll.length) txt(g, XL, y + 13, 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°', 11, C.mu);
     y += (wide ? 34 : 40) + extra;
-    ln(g, 0, y - 14, x1, y - 14, C.hl, 1);
+    ln(g, 0, y - 14, x1, y - 14, C.rule, 1);
     for (const grp of grs) {
       if (wide) {
         mark(0, y + 10, grp.isNew);
@@ -743,19 +751,18 @@ self.onmessage = (e) => {
 
   // ---------- Vorgaben und Ergänzen ein- und ausklappen (Handy) ----------
   // Vorgaben startet offen, Ergänzen zu; der letzte Zustand bleibt gespeichert
-  const accordion = (box, head, key, name, dflt) => {
+  const accordion = (box, head, key, dflt) => {
     let closed = dflt;
     try { const v = localStorage.getItem(key); if (v !== null) closed = v === '1'; } catch (e) { /* ohne Speicher */ }
     const apply = () => {
       box.classList.toggle('collapsed', closed);
       head.setAttribute('aria-expanded', closed ? 'false' : 'true');
-      head.setAttribute('aria-label', `${name} ${closed ? 'ausklappen' : 'einklappen'}`);
     };
     head.addEventListener('click', () => { closed = !closed; try { localStorage.setItem(key, closed ? '1' : '0'); } catch (e) { /* egal */ } apply(); });
     apply();
   };
-  accordion(document.querySelector('.ctrl'), $('ctrl-head'), 'kv-collapsed', 'Vorgaben', false);
-  accordion($('s-erg'), $('erg-head'), 'kv-erg-collapsed', 'Ergänzen', true);
+  accordion(document.querySelector('.ctrl'), $('ctrl-head'), 'kv-collapsed', false);
+  accordion($('s-erg'), $('erg-head'), 'kv-erg-collapsed', true);
   const renderSum = () => {
     const ex = KV.uniq(S.exist).map(fd).join(' '), ad = KV.uniq(S.added).map((c) => '+' + fd(c)).join(' ');
     const bw = S.bmin === S.bmax ? fw(S.bmin) : `${fw(S.bmin)} – ${fw(S.bmax)}`, rt = S.tlo === S.thi ? fmt(S.tlo) : `${fmt(S.tlo)} – ${fmt(S.thi)}`;

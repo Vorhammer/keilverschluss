@@ -1,6 +1,6 @@
 # Keilverschluss Fräserkonfigurator
 
-Konfigurator für den Keilverschluss (HM, FWP Entwicklungsstand): Fräser und Lamellenbreite einstellen, erreichbare Radien sehen und zusätzliche Fräser für einen Zielradius optimieren.
+Konfigurator für den Keilverschluss (HM, FWP Entwicklungsstand): Fräser und Lamellenbreite einstellen, erreichbare Radien sehen und sich zusätzliche Fräser für einen Zielradius vorschlagen lassen.
 
 Online: https://vorhammer.github.io/keilverschluss/
 
