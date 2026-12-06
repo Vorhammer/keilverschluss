@@ -187,6 +187,16 @@ h2 { position: relative; }
 .chead .ttl { font-size: 17px; font-weight: 400; color: var(--fg); letter-spacing: -0.01em; flex: none; }
 .chead .sum { flex: 1; color: var(--mu) !important; min-width: 0; color: var(--fg); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .info-erg { display: none; position: static; }
+/* Fräser antippen setzt ihn fest; Schloss statt × */
+.cv { background: none; border: 0; padding: 0; color: inherit; font: inherit; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.cv:focus-visible { outline: 1px solid var(--mu); outline-offset: 3px; }
+.x.lk { color: var(--fg); display: inline-grid; place-items: center; }
+.x.lk svg { display: block; }
+.lki { display: inline-grid; place-items: center; margin-left: 3px; }
+.lki svg { display: block; width: 8px; height: 10px; }
+.lockwarn { display: flex; align-items: center; gap: 6px; }
+.lockwarn .lki { margin-left: 0; }
+.lockwarn .lki svg { width: 10px; height: 12px; }
 /* der Knopf und sein „i“ brechen nur gemeinsam um */
 .optgo { display: inline-flex; align-items: center; gap: 6px; }
 .erg .askrow { position: relative; }
@@ -218,6 +228,16 @@ h2 { position: relative; }
   .erg.collapsed { padding-bottom: 0; }
   .erg .ebody { padding-top: 5px; }
   .out section:first-child { border-top: 0; }
+  /* Abdeckung und Szenarien sind ebenfalls aufklappbar (starten offen); Überschrift entfällt, Info und Hinweis stehen klein oben im Bereich */
+  .out > section { border-top: 0; padding-block: 0 12px; margin-left: calc(-1 * var(--gl)); margin-right: calc(-1 * var(--gr)); padding-left: var(--gl); padding-right: var(--gr); border-bottom: 1px solid var(--rule); }
+  .out > section.collapsed { padding-bottom: 0; }
+  .out > section.collapsed .sbody { display: none; }
+  .out > section.collapsed .chead { border-bottom-color: transparent; }
+  .out > section.collapsed .chev { transform: rotate(180deg); }
+  .out .sbody { padding-top: 12px; }
+  .out .sbody > h2 { font-size: 11px; letter-spacing: 0; margin: 0 0 12px; color: var(--mu); }
+  .out .sbody > h2 .h2t { display: none; }
+  .out .sbody > h2 .hint { margin-left: 0; }
   /* Gleichmäßiger Rhythmus: zwischen allem Sichtbaren (Linie, Text, Pille, Fräserzeile) liegen überall 12 px.
      Die halben Pixel gleichen aus, dass die Schrift in ihrer Zeile etwas Luft über und unter den Buchstaben hat. */
   .ctrl .ctl, .erg .ctl { padding-block: 0; gap: 13.5px; }
@@ -276,7 +296,7 @@ h2 { position: relative; }
         <h2>Vorgaben</h2>
         <div class="ctl">
           <div class="top">
-            <div class="lbl">Zielradius <span class="info" tabindex="0">i<span class="tip">Der Radiusbereich, der gebaut werden soll; auf ihn zielen auch die Vorschläge unter „Ergänzen“. Er erscheint im Abdeckungsdiagramm als gestricheltes Feld. Die Skala ist logarithmisch, damit kleine Radien genauso gut einstellbar sind. Beide Griffe zusammengeschoben heißt ein einzelner Radius. Dann zeigen die Szenarien die Fräserpaare, die ihn erreichen, mit der nötigen Lamellenbreite. Den Punkt nach außen ziehen öffnet den Bereich, nach innen drücken verschiebt ihn. Die Zahl lässt sich antippen und eintippen.</span></span></div>
+            <div class="lbl">Zielradius <span class="info" tabindex="0">i<span class="tip">Radius auf der Mittelachse, der gebaut werden soll; Ziel für „Fräser vorschlagen“. Für einen Einzelwert beide Griffe zusammenschieben; die Szenarien zeigen dann alle Fräserpaare, die ihn erreichen. Wert antippen für direkte Eingabe.</span></span></div>
             <div class="val" id="t-val">R 1 000 – 2 000 mm</div>
           </div>
           <div class="dual">
@@ -287,7 +307,7 @@ h2 { position: relative; }
         </div>
         <div class="ctl">
           <div class="top">
-            <div class="lbl">Lamellenbreite <span class="info" tabindex="0">i<span class="tip">Breite an der Lamellenoberseite. Breitere Lamellen ergeben größere Radien, schmalere sind weniger facettiert. Beide Griffe zusammengeschoben heißt genau eine Breite; dann gibt jedes Fräserpaar genau einen Radius. Den Punkt nach außen ziehen öffnet den Bereich, nach innen drücken verschiebt ihn. Die Zahl lässt sich antippen und eintippen. Gerechnet wird mit 8 mm Lamellenhöhe.<span id="detail-tip"></span></span></span></div>
+            <div class="lbl">Lamellenbreite <span class="info" tabindex="0">i<span class="tip">Breite an der Lamellenoberseite, gerechnet mit 8 mm Lamellenhöhe. Bei einem Einzelwert ergibt jedes Fräserpaar genau einen Radius. Wert antippen für direkte Eingabe.<span id="detail-tip"></span></span></span></div>
             <div class="val" id="bw-val">20 – 40 mm</div>
           </div>
           <div class="dual">
@@ -302,11 +322,11 @@ h2 { position: relative; }
       <section id="s-fraeser">
         <h2>Fräser</h2>
         <div class="row">
-          <div class="lbl">Vorhanden <span class="info" tabindex="0">i<span class="tip">Fräser, die es schon gibt. Was mit ihnen möglich ist, erscheint voll gefärbt.</span></span></div>
+          <div class="lbl">Vorhanden <span class="info" tabindex="0">i<span class="tip">Fräser, die bereits vorhanden sind. Was mit ihnen erreichbar ist, erscheint in Abdeckung und Szenarien voll gefärbt. Ein angetippter Fräser wird festgesetzt (Schloss). Abdeckung, Szenarien und Vorschläge zeigen dann nur Ergebnisse, bei denen eine Seite mit diesem Fräser entsteht.</span></span></div>
           <div class="chips" id="chips-ex"></div>
         </div>
         <div class="row">
-          <div class="lbl">Ergänzung <span class="info" tabindex="0">i<span class="tip">Fräser, die man anschaffen würde, im eingestellten Raster. Alles, was erst durch sie möglich wird, ist schraffiert. Von Hand eintragen (+) oder aus den Vorschlägen unter „Ergänzen“ übernehmen.</span></span></div>
+          <div class="lbl">Ergänzung <span class="info" tabindex="0">i<span class="tip">Fräser, die angeschafft werden könnten. Was erst mit ihnen erreichbar ist, erscheint schraffiert. Eintragen über + oder aus den Vorschlägen unter „Ergänzen“. Auch eine Ergänzung lässt sich durch Antippen festsetzen.</span></span></div>
           <div class="chips" id="chips-add"></div>
         </div>
       </section>
@@ -314,11 +334,11 @@ h2 { position: relative; }
 
     <section class="erg collapsed" id="s-erg">
       <button class="chead" id="erg-head" type="button" aria-expanded="false" aria-controls="erg-body"><span class="ttl">Ergänzen</span><span class="sum" id="erg-sum"></span><span class="chev" aria-hidden="true"><svg width="12" height="8" viewBox="0 0 12 8"><path d="M1 6.5 6 1.5l5 5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span></button>
-      <h2>Ergänzen <span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht für jede Anzahl zusätzlicher Fräser bis zum Wert unter „Bis“ die Kombination, die den Zielradius abdeckt und dabei im Mittel die schmalsten Lamellen braucht. Jede Zeile ist der beste Vorschlag für diese Anzahl. Antippen übernimmt ihn als Ergänzung bei den Fräsern; die Abdeckung zeigt sie schraffiert.</span></span></h2>
+      <h2>Ergänzen <span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht zusätzliche Fräser, die den Zielradius abdecken und dabei im Mittel die schmalsten Lamellen ergeben. Je Anzahl bis zum Wert unter „Bis“ erscheint eine Zeile. Antippen übernimmt den Vorschlag als Ergänzung.</span></span></h2>
       <div class="ebody" id="erg-body">
           <div class="ctl">
             <div class="top">
-              <div class="lbl">Winkelbereich <span class="info" tabindex="0">i<span class="tip">Bereich der Flankenwinkel, in dem „Fräser vorschlagen“ nach neuen Fräsern sucht. Vorhandene Fräser und Ergänzungen von Hand sind davon nicht betroffen.</span></span></div>
+              <div class="lbl">Winkelbereich <span class="info" tabindex="0">i<span class="tip">Bereich der Flankenwinkel, in dem „Fräser vorschlagen“ neue Fräser sucht. Gilt nur für die Vorschläge.</span></span></div>
               <div class="val" id="a-val">10° – 20°</div>
             </div>
             <div class="dual">
@@ -328,9 +348,9 @@ h2 { position: relative; }
             </div>
           </div>
           <div class="askrow">
-            <span class="raster"><span class="lbl">Raster <span class="info" tabindex="0">i<span class="tip">Abstufung, in der es neue Fräser gibt. Feineres Raster erlaubt kleinere Knicke und damit größere Radien. Vorhandene Fräser sind davon nicht betroffen.</span></span></span><button class="stp" id="st-m" type="button" aria-label="Raster feiner">−</button><span class="val" id="st-v">0,5°</span><button class="stp" id="st-p" type="button" aria-label="Raster gröber">+</button></span>
-            <span class="raster"><span class="lbl">Bis <span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht für jede Anzahl zusätzlicher Fräser, von 1 bis zum eingestellten Wert, die Kombination, die den Zielradius möglichst vollständig abdeckt und dabei im Mittel die schmalsten Lamellen braucht. Ausgewertet an 81 gleichmäßig verteilten Radien im Ziel, die Ränder eingeschlossen. Ø ist die mittlere, max die breiteste nötige Lamelle. Ab vier Fräsern und bei feinem Raster wird mit Vorauswahl gesucht. Erreicht auch die größte Anzahl das Ziel nicht ganz, erscheint die kleinste Lamellenbreite bis 60 mm, mit der es ginge.</span></span></span><button class="stp" id="n-m" type="button" aria-label="weniger Fräser">−</button><span class="val" id="n-v">3</span><button class="stp" id="n-p" type="button" aria-label="mehr Fräser">+</button><span class="lbl" style="margin-left:4px">Fräser</span></span>
-            <span class="optgo"><button class="btn" id="opt" type="button">Fräser vorschlagen</button><span class="lbl info-erg"><span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht für jede Anzahl zusätzlicher Fräser bis zum Wert unter „Bis“ die Kombination, die den Zielradius abdeckt und dabei im Mittel die schmalsten Lamellen braucht. Jede Zeile ist der beste Vorschlag für diese Anzahl. Antippen übernimmt ihn als Ergänzung bei den Fräsern; die Abdeckung zeigt sie schraffiert.</span></span></span></span>
+            <span class="raster"><span class="lbl">Raster <span class="info" tabindex="0">i<span class="tip">Abstufung der Flankenwinkel, in der neue Fräser erhältlich sind. Ein feineres Raster ermöglicht kleinere Knicke und damit größere Radien. Gilt nur für die Vorschläge.</span></span></span><button class="stp" id="st-m" type="button" aria-label="Raster feiner">−</button><span class="val" id="st-v">0,5°</span><button class="stp" id="st-p" type="button" aria-label="Raster gröber">+</button></span>
+            <span class="raster"><span class="lbl">Bis <span class="info" tabindex="0">i<span class="tip">Höchstzahl zusätzlicher Fräser, die „Fräser vorschlagen“ kombiniert. In der Liste ist Ø die mittlere, max die breiteste nötige Lamelle.</span></span></span><button class="stp" id="n-m" type="button" aria-label="weniger Fräser">−</button><span class="val" id="n-v">3</span><button class="stp" id="n-p" type="button" aria-label="mehr Fräser">+</button><span class="lbl" style="margin-left:4px">Fräser</span></span>
+            <span class="optgo"><button class="btn" id="opt" type="button">Fräser vorschlagen</button><span class="lbl info-erg"><span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht zusätzliche Fräser, die den Zielradius abdecken und dabei im Mittel die schmalsten Lamellen ergeben. Je Anzahl bis zum Wert unter „Bis“ erscheint eine Zeile. Antippen übernimmt den Vorschlag als Ergänzung.</span></span></span></span>
           </div>
           <div class="optlist" id="opt-list"></div>
       </div>
@@ -338,14 +358,22 @@ h2 { position: relative; }
 
     <div class="out">
       <section id="s-abdeckung">
-        <h2>Abdeckung <span class="info" tabindex="0">i<span class="tip">Welche Radien auf der Mittelachse erreichbar sind. Jede Bahn ist ein Knick (ein oder mehrere Fräserpaare) über die ganze Lamellenbreite. Ein Paar zählt nur, wenn der größere Flankenwinkel mindestens 10° hat, sonst hält der Verbund nicht. Voll gefärbt heißt mit vorhandenen Fräsern, schraffiert erst mit Ergänzung. Das gestrichelte Feld ist der Zielradius, bei einem einzelnen Wert eine Linie. Bei einer einzelnen Lamellenbreite gibt jedes Paar genau einen Radius, gezeigt als Strich.</span></span></h2>
-        <div class="reach" id="reach" hidden></div>
-        <div class="chart" id="chart"></div>
+        <button class="chead" id="abd-head" type="button" aria-controls="abd-body" aria-expanded="true"><span class="ttl">Abdeckung</span><span class="sum" id="abd-sum"></span><span class="chev" aria-hidden="true"><svg width="12" height="8" viewBox="0 0 12 8"><path d="M1 6.5 6 1.5l5 5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span></button>
+        <div class="sbody" id="abd-body">
+          <h2><span class="h2t">Abdeckung</span> <span class="info" tabindex="0">i<span class="tip">Erreichbare Radien auf der Mittelachse bei der eingestellten Lamellenbreite. Jede Bahn steht für einen Knick, also die Winkeldifferenz eines Fräserpaars. Paare mit gleichem Knick, etwa 15° / 0° und 30° / 15°, stehen in einer Bahn zusammen („+1“). Ein Paar zählt nur, wenn der größere Flankenwinkel mindestens 10° beträgt; angenommen ist, dass der Verbund darunter nicht hält.</span></span></h2>
+          <div class="reach lockwarn" id="lock-abd" hidden></div>
+          <div class="reach" id="reach" hidden></div>
+          <div class="chart" id="chart"></div>
+        </div>
       </section>
 
       <section id="s-szenarien">
-        <h2>Szenarien <span class="info" tabindex="0">i<span class="tip">Bis zu zwölf runde Radien vom kleinsten bis zum größten abbildbaren, jeweils mit dem Fräserpaar, das die schmalste Lamelle braucht. Liegt ein Paar aus vorhandenen Fräsern höchstens 0,5 mm darüber, wird es vorgezogen. Je Zelle rund 200 mm Wand, alle im selben Maßstab. Grau: mit den gewählten Fräsern nicht abbildbar. Steht der Zielradius auf einem einzelnen Wert, zeigen die Szenarien stattdessen alle Fräserpaare, die ihn bei 20 bis 60 mm Lamellenbreite erreichen; passt keins in die eingestellte Breite, stehen dort grau die Paare, die mit einer anderen Breite gingen, mit dem Abstand dazu.</span></span><span class="hint" id="scen-hint">je Radius die schmalste Lamelle</span></h2>
-        <div class="scen" id="scen"></div>
+        <button class="chead" id="scen-head" type="button" aria-controls="scen-body" aria-expanded="true"><span class="ttl">Szenarien</span><span class="sum" id="scen-sum"></span><span class="chev" aria-hidden="true"><svg width="12" height="8" viewBox="0 0 12 8"><path d="M1 6.5 6 1.5l5 5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span></button>
+        <div class="sbody" id="scen-body">
+          <h2><span class="h2t">Szenarien</span> <span class="info" tabindex="0">i<span class="tip">Bis zu zwölf Radien zwischen dem kleinsten und größten erreichbaren, je mit dem Fräserpaar für die schmalste Lamelle; vorhandene Fräser haben bis 0,5 mm Mehrbreite Vorrang. Jede Zelle zeigt rund 200 mm Wand, alle im selben Maßstab. Bei einem Einzelwert als Zielradius stehen hier alle Fräserpaare, die ihn erreichen; passt keines in die eingestellte Breite, erscheinen sie grau mit der Abweichung.</span></span><span class="hint" id="scen-hint">je Radius die schmalste Lamelle</span></h2>
+          <div class="reach lockwarn" id="lock-scen" hidden></div>
+          <div class="scen" id="scen"></div>
+        </div>
       </section>
     </div>
   </div>

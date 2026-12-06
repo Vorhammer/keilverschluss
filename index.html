@@ -195,6 +195,16 @@ h2 { position: relative; }
 .chead .ttl { font-size: 17px; font-weight: 400; color: var(--fg); letter-spacing: -0.01em; flex: none; }
 .chead .sum { flex: 1; color: var(--mu) !important; min-width: 0; color: var(--fg); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .info-erg { display: none; position: static; }
+/* Fräser antippen setzt ihn fest; Schloss statt × */
+.cv { background: none; border: 0; padding: 0; color: inherit; font: inherit; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.cv:focus-visible { outline: 1px solid var(--mu); outline-offset: 3px; }
+.x.lk { color: var(--fg); display: inline-grid; place-items: center; }
+.x.lk svg { display: block; }
+.lki { display: inline-grid; place-items: center; margin-left: 3px; }
+.lki svg { display: block; width: 8px; height: 10px; }
+.lockwarn { display: flex; align-items: center; gap: 6px; }
+.lockwarn .lki { margin-left: 0; }
+.lockwarn .lki svg { width: 10px; height: 12px; }
 /* der Knopf und sein „i“ brechen nur gemeinsam um */
 .optgo { display: inline-flex; align-items: center; gap: 6px; }
 .erg .askrow { position: relative; }
@@ -226,6 +236,16 @@ h2 { position: relative; }
   .erg.collapsed { padding-bottom: 0; }
   .erg .ebody { padding-top: 5px; }
   .out section:first-child { border-top: 0; }
+  /* Abdeckung und Szenarien sind ebenfalls aufklappbar (starten offen); Überschrift entfällt, Info und Hinweis stehen klein oben im Bereich */
+  .out > section { border-top: 0; padding-block: 0 12px; margin-left: calc(-1 * var(--gl)); margin-right: calc(-1 * var(--gr)); padding-left: var(--gl); padding-right: var(--gr); border-bottom: 1px solid var(--rule); }
+  .out > section.collapsed { padding-bottom: 0; }
+  .out > section.collapsed .sbody { display: none; }
+  .out > section.collapsed .chead { border-bottom-color: transparent; }
+  .out > section.collapsed .chev { transform: rotate(180deg); }
+  .out .sbody { padding-top: 12px; }
+  .out .sbody > h2 { font-size: 11px; letter-spacing: 0; margin: 0 0 12px; color: var(--mu); }
+  .out .sbody > h2 .h2t { display: none; }
+  .out .sbody > h2 .hint { margin-left: 0; }
   /* Gleichmäßiger Rhythmus: zwischen allem Sichtbaren (Linie, Text, Pille, Fräserzeile) liegen überall 12 px.
      Die halben Pixel gleichen aus, dass die Schrift in ihrer Zeile etwas Luft über und unter den Buchstaben hat. */
   .ctrl .ctl, .erg .ctl { padding-block: 0; gap: 13.5px; }
@@ -284,7 +304,7 @@ h2 { position: relative; }
         <h2>Vorgaben</h2>
         <div class="ctl">
           <div class="top">
-            <div class="lbl">Zielradius <span class="info" tabindex="0">i<span class="tip">Der Radiusbereich, der gebaut werden soll; auf ihn zielen auch die Vorschläge unter „Ergänzen“. Er erscheint im Abdeckungsdiagramm als gestricheltes Feld. Die Skala ist logarithmisch, damit kleine Radien genauso gut einstellbar sind. Beide Griffe zusammengeschoben heißt ein einzelner Radius. Dann zeigen die Szenarien die Fräserpaare, die ihn erreichen, mit der nötigen Lamellenbreite. Den Punkt nach außen ziehen öffnet den Bereich, nach innen drücken verschiebt ihn. Die Zahl lässt sich antippen und eintippen.</span></span></div>
+            <div class="lbl">Zielradius <span class="info" tabindex="0">i<span class="tip">Radius auf der Mittelachse, der gebaut werden soll; Ziel für „Fräser vorschlagen“. Für einen Einzelwert beide Griffe zusammenschieben; die Szenarien zeigen dann alle Fräserpaare, die ihn erreichen. Wert antippen für direkte Eingabe.</span></span></div>
             <div class="val" id="t-val">R 1 000 – 2 000 mm</div>
           </div>
           <div class="dual">
@@ -295,7 +315,7 @@ h2 { position: relative; }
         </div>
         <div class="ctl">
           <div class="top">
-            <div class="lbl">Lamellenbreite <span class="info" tabindex="0">i<span class="tip">Breite an der Lamellenoberseite. Breitere Lamellen ergeben größere Radien, schmalere sind weniger facettiert. Beide Griffe zusammengeschoben heißt genau eine Breite; dann gibt jedes Fräserpaar genau einen Radius. Den Punkt nach außen ziehen öffnet den Bereich, nach innen drücken verschiebt ihn. Die Zahl lässt sich antippen und eintippen. Gerechnet wird mit 8 mm Lamellenhöhe.<span id="detail-tip"></span></span></span></div>
+            <div class="lbl">Lamellenbreite <span class="info" tabindex="0">i<span class="tip">Breite an der Lamellenoberseite, gerechnet mit 8 mm Lamellenhöhe. Bei einem Einzelwert ergibt jedes Fräserpaar genau einen Radius. Wert antippen für direkte Eingabe.<span id="detail-tip"></span></span></span></div>
             <div class="val" id="bw-val">20 – 40 mm</div>
           </div>
           <div class="dual">
@@ -310,11 +330,11 @@ h2 { position: relative; }
       <section id="s-fraeser">
         <h2>Fräser</h2>
         <div class="row">
-          <div class="lbl">Vorhanden <span class="info" tabindex="0">i<span class="tip">Fräser, die es schon gibt. Was mit ihnen möglich ist, erscheint voll gefärbt.</span></span></div>
+          <div class="lbl">Vorhanden <span class="info" tabindex="0">i<span class="tip">Fräser, die bereits vorhanden sind. Was mit ihnen erreichbar ist, erscheint in Abdeckung und Szenarien voll gefärbt. Ein angetippter Fräser wird festgesetzt (Schloss). Abdeckung, Szenarien und Vorschläge zeigen dann nur Ergebnisse, bei denen eine Seite mit diesem Fräser entsteht.</span></span></div>
           <div class="chips" id="chips-ex"></div>
         </div>
         <div class="row">
-          <div class="lbl">Ergänzung <span class="info" tabindex="0">i<span class="tip">Fräser, die man anschaffen würde, im eingestellten Raster. Alles, was erst durch sie möglich wird, ist schraffiert. Von Hand eintragen (+) oder aus den Vorschlägen unter „Ergänzen“ übernehmen.</span></span></div>
+          <div class="lbl">Ergänzung <span class="info" tabindex="0">i<span class="tip">Fräser, die angeschafft werden könnten. Was erst mit ihnen erreichbar ist, erscheint schraffiert. Eintragen über + oder aus den Vorschlägen unter „Ergänzen“. Auch eine Ergänzung lässt sich durch Antippen festsetzen.</span></span></div>
           <div class="chips" id="chips-add"></div>
         </div>
       </section>
@@ -322,11 +342,11 @@ h2 { position: relative; }
 
     <section class="erg collapsed" id="s-erg">
       <button class="chead" id="erg-head" type="button" aria-expanded="false" aria-controls="erg-body"><span class="ttl">Ergänzen</span><span class="sum" id="erg-sum"></span><span class="chev" aria-hidden="true"><svg width="12" height="8" viewBox="0 0 12 8"><path d="M1 6.5 6 1.5l5 5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span></button>
-      <h2>Ergänzen <span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht für jede Anzahl zusätzlicher Fräser bis zum Wert unter „Bis“ die Kombination, die den Zielradius abdeckt und dabei im Mittel die schmalsten Lamellen braucht. Jede Zeile ist der beste Vorschlag für diese Anzahl. Antippen übernimmt ihn als Ergänzung bei den Fräsern; die Abdeckung zeigt sie schraffiert.</span></span></h2>
+      <h2>Ergänzen <span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht zusätzliche Fräser, die den Zielradius abdecken und dabei im Mittel die schmalsten Lamellen ergeben. Je Anzahl bis zum Wert unter „Bis“ erscheint eine Zeile. Antippen übernimmt den Vorschlag als Ergänzung.</span></span></h2>
       <div class="ebody" id="erg-body">
           <div class="ctl">
             <div class="top">
-              <div class="lbl">Winkelbereich <span class="info" tabindex="0">i<span class="tip">Bereich der Flankenwinkel, in dem „Fräser vorschlagen“ nach neuen Fräsern sucht. Vorhandene Fräser und Ergänzungen von Hand sind davon nicht betroffen.</span></span></div>
+              <div class="lbl">Winkelbereich <span class="info" tabindex="0">i<span class="tip">Bereich der Flankenwinkel, in dem „Fräser vorschlagen“ neue Fräser sucht. Gilt nur für die Vorschläge.</span></span></div>
               <div class="val" id="a-val">10° – 20°</div>
             </div>
             <div class="dual">
@@ -336,9 +356,9 @@ h2 { position: relative; }
             </div>
           </div>
           <div class="askrow">
-            <span class="raster"><span class="lbl">Raster <span class="info" tabindex="0">i<span class="tip">Abstufung, in der es neue Fräser gibt. Feineres Raster erlaubt kleinere Knicke und damit größere Radien. Vorhandene Fräser sind davon nicht betroffen.</span></span></span><button class="stp" id="st-m" type="button" aria-label="Raster feiner">−</button><span class="val" id="st-v">0,5°</span><button class="stp" id="st-p" type="button" aria-label="Raster gröber">+</button></span>
-            <span class="raster"><span class="lbl">Bis <span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht für jede Anzahl zusätzlicher Fräser, von 1 bis zum eingestellten Wert, die Kombination, die den Zielradius möglichst vollständig abdeckt und dabei im Mittel die schmalsten Lamellen braucht. Ausgewertet an 81 gleichmäßig verteilten Radien im Ziel, die Ränder eingeschlossen. Ø ist die mittlere, max die breiteste nötige Lamelle. Ab vier Fräsern und bei feinem Raster wird mit Vorauswahl gesucht. Erreicht auch die größte Anzahl das Ziel nicht ganz, erscheint die kleinste Lamellenbreite bis 60 mm, mit der es ginge.</span></span></span><button class="stp" id="n-m" type="button" aria-label="weniger Fräser">−</button><span class="val" id="n-v">3</span><button class="stp" id="n-p" type="button" aria-label="mehr Fräser">+</button><span class="lbl" style="margin-left:4px">Fräser</span></span>
-            <span class="optgo"><button class="btn" id="opt" type="button">Fräser vorschlagen</button><span class="lbl info-erg"><span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht für jede Anzahl zusätzlicher Fräser bis zum Wert unter „Bis“ die Kombination, die den Zielradius abdeckt und dabei im Mittel die schmalsten Lamellen braucht. Jede Zeile ist der beste Vorschlag für diese Anzahl. Antippen übernimmt ihn als Ergänzung bei den Fräsern; die Abdeckung zeigt sie schraffiert.</span></span></span></span>
+            <span class="raster"><span class="lbl">Raster <span class="info" tabindex="0">i<span class="tip">Abstufung der Flankenwinkel, in der neue Fräser erhältlich sind. Ein feineres Raster ermöglicht kleinere Knicke und damit größere Radien. Gilt nur für die Vorschläge.</span></span></span><button class="stp" id="st-m" type="button" aria-label="Raster feiner">−</button><span class="val" id="st-v">0,5°</span><button class="stp" id="st-p" type="button" aria-label="Raster gröber">+</button></span>
+            <span class="raster"><span class="lbl">Bis <span class="info" tabindex="0">i<span class="tip">Höchstzahl zusätzlicher Fräser, die „Fräser vorschlagen“ kombiniert. In der Liste ist Ø die mittlere, max die breiteste nötige Lamelle.</span></span></span><button class="stp" id="n-m" type="button" aria-label="weniger Fräser">−</button><span class="val" id="n-v">3</span><button class="stp" id="n-p" type="button" aria-label="mehr Fräser">+</button><span class="lbl" style="margin-left:4px">Fräser</span></span>
+            <span class="optgo"><button class="btn" id="opt" type="button">Fräser vorschlagen</button><span class="lbl info-erg"><span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht zusätzliche Fräser, die den Zielradius abdecken und dabei im Mittel die schmalsten Lamellen ergeben. Je Anzahl bis zum Wert unter „Bis“ erscheint eine Zeile. Antippen übernimmt den Vorschlag als Ergänzung.</span></span></span></span>
           </div>
           <div class="optlist" id="opt-list"></div>
       </div>
@@ -346,14 +366,22 @@ h2 { position: relative; }
 
     <div class="out">
       <section id="s-abdeckung">
-        <h2>Abdeckung <span class="info" tabindex="0">i<span class="tip">Welche Radien auf der Mittelachse erreichbar sind. Jede Bahn ist ein Knick (ein oder mehrere Fräserpaare) über die ganze Lamellenbreite. Ein Paar zählt nur, wenn der größere Flankenwinkel mindestens 10° hat, sonst hält der Verbund nicht. Voll gefärbt heißt mit vorhandenen Fräsern, schraffiert erst mit Ergänzung. Das gestrichelte Feld ist der Zielradius, bei einem einzelnen Wert eine Linie. Bei einer einzelnen Lamellenbreite gibt jedes Paar genau einen Radius, gezeigt als Strich.</span></span></h2>
-        <div class="reach" id="reach" hidden></div>
-        <div class="chart" id="chart"></div>
+        <button class="chead" id="abd-head" type="button" aria-controls="abd-body" aria-expanded="true"><span class="ttl">Abdeckung</span><span class="sum" id="abd-sum"></span><span class="chev" aria-hidden="true"><svg width="12" height="8" viewBox="0 0 12 8"><path d="M1 6.5 6 1.5l5 5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span></button>
+        <div class="sbody" id="abd-body">
+          <h2><span class="h2t">Abdeckung</span> <span class="info" tabindex="0">i<span class="tip">Erreichbare Radien auf der Mittelachse bei der eingestellten Lamellenbreite. Jede Bahn steht für einen Knick, also die Winkeldifferenz eines Fräserpaars. Paare mit gleichem Knick, etwa 15° / 0° und 30° / 15°, stehen in einer Bahn zusammen („+1“). Ein Paar zählt nur, wenn der größere Flankenwinkel mindestens 10° beträgt; angenommen ist, dass der Verbund darunter nicht hält.</span></span></h2>
+          <div class="reach lockwarn" id="lock-abd" hidden></div>
+          <div class="reach" id="reach" hidden></div>
+          <div class="chart" id="chart"></div>
+        </div>
       </section>
 
       <section id="s-szenarien">
-        <h2>Szenarien <span class="info" tabindex="0">i<span class="tip">Bis zu zwölf runde Radien vom kleinsten bis zum größten abbildbaren, jeweils mit dem Fräserpaar, das die schmalste Lamelle braucht. Liegt ein Paar aus vorhandenen Fräsern höchstens 0,5 mm darüber, wird es vorgezogen. Je Zelle rund 200 mm Wand, alle im selben Maßstab. Grau: mit den gewählten Fräsern nicht abbildbar. Steht der Zielradius auf einem einzelnen Wert, zeigen die Szenarien stattdessen alle Fräserpaare, die ihn bei 20 bis 60 mm Lamellenbreite erreichen; passt keins in die eingestellte Breite, stehen dort grau die Paare, die mit einer anderen Breite gingen, mit dem Abstand dazu.</span></span><span class="hint" id="scen-hint">je Radius die schmalste Lamelle</span></h2>
-        <div class="scen" id="scen"></div>
+        <button class="chead" id="scen-head" type="button" aria-controls="scen-body" aria-expanded="true"><span class="ttl">Szenarien</span><span class="sum" id="scen-sum"></span><span class="chev" aria-hidden="true"><svg width="12" height="8" viewBox="0 0 12 8"><path d="M1 6.5 6 1.5l5 5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span></button>
+        <div class="sbody" id="scen-body">
+          <h2><span class="h2t">Szenarien</span> <span class="info" tabindex="0">i<span class="tip">Bis zu zwölf Radien zwischen dem kleinsten und größten erreichbaren, je mit dem Fräserpaar für die schmalste Lamelle; vorhandene Fräser haben bis 0,5 mm Mehrbreite Vorrang. Jede Zelle zeigt rund 200 mm Wand, alle im selben Maßstab. Bei einem Einzelwert als Zielradius stehen hier alle Fräserpaare, die ihn erreichen; passt keines in die eingestellte Breite, erscheinen sie grau mit der Abweichung.</span></span><span class="hint" id="scen-hint">je Radius die schmalste Lamelle</span></h2>
+          <div class="reach lockwarn" id="lock-scen" hidden></div>
+          <div class="scen" id="scen"></div>
+        </div>
       </section>
     </div>
   </div>
@@ -386,10 +414,14 @@ const KVF = () => {
 
   const r2 = (v) => Math.round(v * 100) / 100;
   const uniq = (cuts) => [...new Set(cuts.map(r2))].sort((a, b) => a - b);
+  // ein festgesetzter Fräser: dann zählen nur Paare, bei denen eine Seite mit ihm entsteht
+  let LOCK = null;
+  const setLock = (v) => { LOCK = v == null ? null : r2(v); };
+  const okPair = (hi, lo) => hi >= AMIN && hi !== lo && (LOCK === null || hi === LOCK || lo === LOCK);
   const pairs = (cuts) => {
     const u = uniq(cuts), out = [];
     for (let i = 0; i < u.length; i++) for (let j = i + 1; j < u.length; j++) {
-      if (u[j] < AMIN) continue;
+      if (!okPair(u[j], u[i])) continue;
       out.push({ hi: u[j], lo: u[i], d: u[j] - u[i] });
     }
     return out;
@@ -460,8 +492,8 @@ const KVF = () => {
     const cache = new Map();
     const rng = (hi, lo) => { const k = Math.round(hi * 100) * 100000 + Math.round(lo * 100); let r = cache.get(k); if (!r) { r = range({ hi, lo }, bmin, bmax); cache.set(k, r); } return r; };
     const exIv = [];
-    for (let i = 0; i < ex.length; i++) for (let j = i + 1; j < ex.length; j++) if (ex[j] >= AMIN) { const r = rng(ex[j], ex[i]); if (isFinite(r[0])) exIv.push(r); }
-    const add = (iv, a, b) => { const hi = a > b ? a : b, lo = a > b ? b : a; if (hi >= AMIN && hi !== lo) { const r = rng(hi, lo); if (isFinite(r[0])) iv.push(r); } };
+    for (let i = 0; i < ex.length; i++) for (let j = i + 1; j < ex.length; j++) if (okPair(ex[j], ex[i])) { const r = rng(ex[j], ex[i]); if (isFinite(r[0])) exIv.push(r); }
+    const add = (iv, a, b) => { const hi = a > b ? a : b, lo = a > b ? b : a; if (okPair(hi, lo)) { const r = rng(hi, lo); if (isFinite(r[0])) iv.push(r); } };
     const covOf = (combo) => {
       const iv = exIv.slice();
       for (let i = 0; i < combo.length; i++) { for (const e of ex) add(iv, combo[i], e); for (let j = i + 1; j < combo.length; j++) add(iv, combo[i], combo[j]); }
@@ -573,7 +605,7 @@ const KVF = () => {
     const coef = (hi, lo) => [2 * Math.sin(rad(hi - lo) / 2), H * (Math.tan(rad(hi)) + Math.tan(rad(lo))) / 2];
     // beste Breite je Radius aus den vorhandenen Fräsern
     const exBest = new Float64Array(NS).fill(Infinity);
-    const fold = (best, hi, lo) => { if (hi < AMIN || hi === lo) return; const b0 = bLow(bmin, hi, lo); if (b0 > bmax) return; const [s, c0] = coef(hi, lo); for (let k = 0; k < NS; k++) { const b = Rs[k] * s + c0; if (b >= b0 - 1e-6 && b <= bmax + 1e-6 && b < best[k]) best[k] = b; } };
+    const fold = (best, hi, lo) => { if (!okPair(hi, lo)) return; const b0 = bLow(bmin, hi, lo); if (b0 > bmax) return; const [s, c0] = coef(hi, lo); for (let k = 0; k < NS; k++) { const b = Rs[k] * s + c0; if (b >= b0 - 1e-6 && b <= bmax + 1e-6 && b < best[k]) best[k] = b; } };
     for (let i = 0; i < ex.length; i++) for (let j = i + 1; j < ex.length; j++) fold(exBest, ex[j], ex[i]);
     const score = (combo) => {
       const best = Float64Array.from(exBest);
@@ -736,7 +768,7 @@ const KVF = () => {
     return { lams, backA: backing(lams, 'A'), backB: backing(lams, 'B') };
   };
 
-  return { H, T, AMIN, bmid, radius, bneed, bLow, pairs, union, cover, groups, best, covers, search, suggest, widen, optimize, scenarioRadii, chain, backing, wall, uniq };
+  return { H, T, AMIN, setLock, bmid, radius, bneed, bLow, pairs, union, cover, groups, best, covers, search, suggest, widen, optimize, scenarioRadii, chain, backing, wall, uniq };
 };
 const KV = KVF();
 
@@ -815,12 +847,12 @@ const KV = KVF();
   };
 
   // ---------- Zustand ----------
-  const S = { exist: [0, 15, 30], added: [], bmin: 20, bmax: 40, tlo: 1000, thi: 2000, step: 0.5, nmax: 3, amin: 10, amax: 20, variants: null, fb: null, opt: null };
+  const S = { exist: [0, 15, 30], added: [], bmin: 20, bmax: 40, tlo: 1000, thi: 2000, step: 0.5, nmax: 3, amin: 10, amax: 20, lock: null, variants: null, fb: null, opt: null };
   try {
     const st = JSON.parse(localStorage.getItem('kv-state') || 'null');
-    if (st && Array.isArray(st.exist)) Object.assign(S, { exist: st.exist, added: st.added || [], bmin: st.bmin ?? 20, bmax: st.bmax ?? 40, tlo: st.tlo ?? 1000, thi: st.thi ?? 2000, step: st.step ?? 0.5, nmax: st.nmax ?? 3, amin: st.amin ?? 10, amax: st.amax ?? 20 });
+    if (st && Array.isArray(st.exist)) Object.assign(S, { exist: st.exist, added: st.added || [], bmin: st.bmin ?? 20, bmax: st.bmax ?? 40, tlo: st.tlo ?? 1000, thi: st.thi ?? 2000, step: st.step ?? 0.5, nmax: st.nmax ?? 3, amin: st.amin ?? 10, amax: st.amax ?? 20, lock: st.lock ?? null });
   } catch (e) { /* ohne Speicher */ }
-  const save = () => { try { localStorage.setItem('kv-state', JSON.stringify({ exist: S.exist, added: S.added, bmin: S.bmin, bmax: S.bmax, tlo: S.tlo, thi: S.thi, step: S.step, nmax: S.nmax, amin: S.amin, amax: S.amax })); } catch (e) { /* egal */ } };
+  const save = () => { try { localStorage.setItem('kv-state', JSON.stringify({ exist: S.exist, added: S.added, bmin: S.bmin, bmax: S.bmax, tlo: S.tlo, thi: S.thi, step: S.step, nmax: S.nmax, amin: S.amin, amax: S.amax, lock: S.lock })); } catch (e) { /* egal */ } };
   const sameSet = (a, b) => { const x = KV.uniq(a), y = KV.uniq(b); return x.length === y.length && x.every((v, i) => v === y[i]); };
 
   // ---------- Vorgaben ----------
@@ -1013,12 +1045,29 @@ const KV = KVF();
     box.replaceChildren(t, b); box.hidden = false; b.focus({ preventScroll: true });
     clearTimeout(undoTimer); undoTimer = setTimeout(() => { box.hidden = true; }, 6000);
   };
+  // Schloss für den festgesetzten Fräser
+  const LOCK_SVG = '<svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M2.5 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="0.5" y="5" width="9" height="6.5" rx="1" fill="currentColor"/></svg>';
+  const isLocked = (c) => S.lock !== null && Math.abs(S.lock - c) < 1e-9;
+  // ein festgesetzter Fräser aus den Ergänzungen bleibt bei den Vorschlägen stehen; gesucht wird zu ihm passend
+  const lockAdd = () => (S.lock !== null && !KV.uniq(S.exist).includes(KV.uniq([S.lock])[0]) ? [S.lock] : []);
+  const setLock = (c) => { S.lock = isLocked(c) ? null : c; S.variants = null; cancelJob(); save(); renderAll(); };
   const chipRow = (box, list, hatched) => {
     box.replaceChildren();
     for (const c of S[list]) {
       const ch = document.createElement('span'); ch.className = 'chip';
-      ch.appendChild(swatch(colfor(c), hatched));
-      const v = document.createElement('span'); v.className = 'v'; v.textContent = fd(c); ch.appendChild(v);
+      // Antippen setzt den Fräser für eine Seite fest; ein festgesetzter zeigt das Schloss statt des ×
+      const cv = document.createElement('button'); cv.className = 'cv'; cv.type = 'button';
+      cv.setAttribute('aria-pressed', isLocked(c) ? 'true' : 'false');
+      cv.setAttribute('aria-label', `${fd(c)} für eine Seite festsetzen`);
+      cv.appendChild(swatch(colfor(c), hatched));
+      const v = document.createElement('span'); v.className = 'v'; v.textContent = fd(c); cv.appendChild(v);
+      cv.addEventListener('click', () => setLock(c));
+      ch.appendChild(cv);
+      if (isLocked(c)) {
+        const lk = document.createElement('button'); lk.className = 'x lk'; lk.type = 'button'; lk.innerHTML = LOCK_SVG; lk.setAttribute('aria-label', `${fd(c)} lösen`);
+        lk.addEventListener('click', () => setLock(c));
+        ch.appendChild(lk); box.appendChild(ch); continue;
+      }
       const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', `${fd(c)} entfernen`);
       x.addEventListener('click', () => {
         // ein zweiter Tipp direkt danach trifft oft das nachgerückte × und wird ignoriert
@@ -1169,6 +1218,7 @@ const KV = KVF();
       const src = `const KV = (${KVF.toString()})();
 self.onmessage = (e) => {
   const d = e.data, o = { step: d.step, amin: d.amin, amax: d.amax };
+  KV.setLock(d.lock);
   if (d.kind === 'opt') {
     const res = KV.optimize(d.exist, d.tlo, d.thi, d.bmin, d.bmax, { ...o, nmax: d.nmax, seeds: d.seeds, onStep: (r, n) => self.postMessage({ id: d.id, kind: 'opt', n, r }) });
     const last = res.results[res.results.length - 1];
@@ -1224,9 +1274,10 @@ self.onmessage = (e) => {
         worker.onerror = () => { if (worker) worker.terminate(); worker = null; noWorker = true; runSync(lastMsg); };
       }
     }
-    const msg = { id: job, kind, exist: [...S.exist], tlo: S.tlo, thi: S.thi, bmin: S.bmin, bmax: S.bmax, step: S.step, nmax: S.nmax, amin: S.amin, amax: S.amax, seeds: [S.added] };
+    const la = lockAdd();
+    const msg = { id: job, kind, exist: [...S.exist, ...la], tlo: S.tlo, thi: S.thi, bmin: S.bmin, bmax: S.bmax, step: S.step, nmax: S.nmax, amin: S.amin, amax: S.amax, lock: S.lock, seeds: [S.added.filter((c) => !la.includes(c))] };
     lastMsg = msg;
-    if (kind === 'opt') S.opt = { rows: [], done: false, nmax: S.nmax, base: KV.optimize(S.exist, S.tlo, S.thi, S.bmin, S.bmax, { nmax: 0 }).base };
+    if (kind === 'opt') S.opt = { rows: [], done: false, nmax: S.nmax, base: KV.optimize(msg.exist, S.tlo, S.thi, S.bmin, S.bmax, { nmax: 0 }).base };
     busy(kind);
     renderAll();
     if (worker) worker.postMessage(msg); else runSync(msg);
@@ -1280,10 +1331,10 @@ self.onmessage = (e) => {
       const better = !prev || prev.cov === 0 || Math.floor(r.cov * 100) > Math.floor(prev.cov * 100) || (Math.floor(r.cov * 100) === Math.floor(prev.cov * 100) && Math.round(r.mean * 10) < Math.round(prev.mean * 10));
       if (!better) { line(n, txtEl('keine weitere Verbesserung')); continue; }
       const b = document.createElement('button'); b.type = 'button'; b.className = 'vbtn';
-      b.setAttribute('aria-pressed', sameSet(r.combo, S.added) ? 'true' : 'false');
+      b.setAttribute('aria-pressed', sameSet([...lockAdd(), ...r.combo], S.added) ? 'true' : 'false');
       for (const c of r.combo) { b.appendChild(swatch(colfor(c), true)); const t = document.createElement('span'); t.textContent = '+' + fd(c); b.appendChild(t); }
       const w = document.createElement('span'); w.className = 'w'; w.textContent = desc(r); b.appendChild(w);
-      b.addEventListener('click', () => { S.added = [...r.combo]; save(); renderAll(); });
+      b.addEventListener('click', () => { S.added = KV.uniq([...lockAdd(), ...r.combo]); save(); renderAll(); });
       line(n, b); prev = r;
     }
     if (S.opt.needWide) {
@@ -1298,7 +1349,7 @@ self.onmessage = (e) => {
         const t0 = document.createElement('span'); t0.textContent = `ganz erreichbar mit Lamelle bis ${wd.bmax} mm`; b.appendChild(t0);
         for (const c of combo) { b.appendChild(swatch(colfor(c), true)); const t = document.createElement('span'); t.textContent = '+' + fd(c); b.appendChild(t); }
         b.title = 'übernimmt die Lamellenbreite und sucht die Vorschläge neu';
-        b.addEventListener('click', () => { S.bmax = wd.bmax; S.added = [...combo]; save(); renderWidth(); start('opt'); });
+        b.addEventListener('click', () => { S.bmax = wd.bmax; S.added = KV.uniq([...lockAdd(), ...combo]); save(); renderWidth(); start('opt'); });
         row.appendChild(b);
       }
       box.appendChild(row);
@@ -1442,11 +1493,12 @@ self.onmessage = (e) => {
       // graue Paare nur, wenn keins in die eingestellte Breite passt (Simon, 05.12.2026)
       const R = S.tlo, rows = pairRows(R), fit = rows.filter((r) => !r.off);
       const bwT = S.bmin === S.bmax ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
-      $('scen-hint').textContent = !rows.length ? '' : fit.length ? `Fräserpaare für R ${fmt(R)} mm bei ${bwT}` : `kein Paar passt bei ${bwT}, grau mit anderer Breite`;
+      $('scen-hint').textContent = !rows.length ? '' : fit.length ? `Fräserpaare für R ${fmt(R)} mm bei ${bwT}` + (S.lock === null ? ' · Fräser antippen, um eine Seite festzusetzen' : '') : `kein Paar passt bei ${bwT}, grau mit anderer Breite`;
       cells = (fit.length ? fit : rows).map((r) => geo({
         R, p: r.p, grey: !!r.off, lab: fmt(R), w: KV.wall(r.p.hi, r.p.lo, r.bx),
         right: `Lamelle ${mm1(r.b)} mm`,
         sub: `${fd(r.p.hi)} / ${fd(r.p.lo)}` + (r.off ? ` · ${mm1(Math.abs(r.off))} mm ${r.off > 0 ? 'breiter' : 'schmaler'} als eingestellt` : ''),
+        rest: r.off ? ` · ${mm1(Math.abs(r.off))} mm ${r.off > 0 ? 'breiter' : 'schmaler'} als eingestellt` : '',
       }));
     } else {
       const radii = KV.scenarioRadii(uAll, 12, S.bmin === S.bmax), rlab = fmtAll(radii);
@@ -1485,36 +1537,53 @@ self.onmessage = (e) => {
         if (c.right) { const b = document.createElement('span'); b.className = 'small num'; b.textContent = c.right; head.appendChild(b); }
         t.appendChild(head);
         const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = c.sub;
+        // festgesetzter Winkel mit Schloss
+        if (c.p && S.lock !== null && (isLocked(c.p.hi) || isLocked(c.p.lo))) {
+          const ang = (a) => { const f = document.createDocumentFragment(); f.append(fd(a)); if (isLocked(a)) { const k = document.createElement('span'); k.className = 'lki'; k.innerHTML = LOCK_SVG; f.append(k); } return f; };
+          sub.replaceChildren(ang(c.p.hi), ' / ', ang(c.p.lo), c.rest || '');
+        }
         t.appendChild(sub);
         cell.appendChild(t);
         box.appendChild(cell);
       }
     }
+    const nOk = cells.filter((c) => !c.grey).length;
+    $('scen-sum').textContent = single ? (nOk ? `${nOk} ${nOk === 1 ? 'Fräserpaar' : 'Fräserpaare'} für R ${fmt(S.tlo)}` : `kein Fräserpaar für R ${fmt(S.tlo)}`) : `${cells.length} Radien`;
     if (!cells.length) {
       const m = document.createElement('div'); m.className = 'msg'; if (single) m.style.gridColumn = '1 / -1';
-      m.textContent = single && KV.pairs([...S.exist, ...S.added]).length ? `R ${fmt(S.tlo)} mm ist mit diesen Fräsern auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.` : 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°.';
+      m.textContent = single && KV.pairs([...S.exist, ...S.added]).length ? `R ${fmt(S.tlo)} mm ist ${S.lock !== null ? `mit festgesetztem ${fd(S.lock)}` : 'mit diesen Fräsern'} auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.` : S.lock !== null ? `Kein zulässiges Fräserpaar mit ${fd(S.lock)}: der größere Winkel eines Paars muss mindestens 10° haben.` : 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°.';
       box.appendChild(m);
     }
   };
 
   // ---------- Vorgaben und Ergänzen ein- und ausklappen (Handy) ----------
   // Vorgaben startet offen, Ergänzen zu; der letzte Zustand bleibt gespeichert
-  const accordion = (box, head, key, dflt) => {
+  const accordion = (box, head, key, dflt, onOpen) => {
     let closed = dflt;
     try { const v = localStorage.getItem(key); if (v !== null) closed = v === '1'; } catch (e) { /* ohne Speicher */ }
     const apply = () => {
       box.classList.toggle('collapsed', closed);
       head.setAttribute('aria-expanded', closed ? 'false' : 'true');
     };
-    head.addEventListener('click', () => { closed = !closed; try { localStorage.setItem(key, closed ? '1' : '0'); } catch (e) { /* egal */ } apply(); });
+    head.addEventListener('click', () => { closed = !closed; try { localStorage.setItem(key, closed ? '1' : '0'); } catch (e) { /* egal */ } apply(); if (!closed && onOpen) onOpen(); });
     apply();
   };
   accordion(document.querySelector('.ctrl'), $('ctrl-head'), 'kv-collapsed', false);
   accordion($('s-erg'), $('erg-head'), 'kv-erg-collapsed', true);
+  // Abdeckung und Szenarien starten offen; beim Aufklappen neu zeichnen, weil die Breite im eingeklappten Zustand fehlt
+  accordion($('s-abdeckung'), $('abd-head'), 'kv-abd-collapsed', false, () => renderAll());
+  accordion($('s-szenarien'), $('scen-head'), 'kv-scen-collapsed', false, () => renderAll());
   const renderSum = () => {
     const ex = KV.uniq(S.exist).map(fd).join(' '), ad = KV.uniq(S.added).map((c) => '+' + fd(c)).join(' ');
     const bw = S.bmin === S.bmax ? fw(S.bmin) : `${fw(S.bmin)} – ${fw(S.bmax)}`, rt = S.tlo === S.thi ? fmt(S.tlo) : `${fmt(S.tlo)} – ${fmt(S.thi)}`;
     $('ctrl-sum').textContent = `R ${rt} · ${bw} mm · ${ex}${ad ? ' ' + ad : ''}`;
+    // festgesetzter Fräser in der Kurzzeile mit Schloss
+    if (S.lock !== null) {
+      const sum = $('ctrl-sum'), parts = [`R ${rt} · ${bw} mm ·`];
+      const cuts = [...KV.uniq(S.exist).map((c) => [c, fd(c)]), ...KV.uniq(S.added).map((c) => [c, '+' + fd(c)])];
+      sum.replaceChildren(parts[0]);
+      for (const [c, t] of cuts) { sum.append(' ' + t); if (isLocked(c)) { const k = document.createElement('span'); k.className = 'lki'; k.innerHTML = LOCK_SVG; sum.append(k); } }
+    }
     $('erg-sum').textContent = `${ad || 'noch keine Ergänzung'} · ${$('a-val').textContent}`;
   };
 
@@ -1524,24 +1593,31 @@ self.onmessage = (e) => {
     const box = $('reach'), single = S.tlo === S.thi, oneW = S.bmin === S.bmax;
     const tl = single ? `Ziel R ${fmt(S.tlo)} mm` : `Ziel R ${fmt(S.tlo)} – ${fmt(S.thi)} mm`;
     const bw = oneW ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
-    const mit = S.added.length ? 'mit den vorhandenen Fräsern und den Ergänzungen' : 'mit den vorhandenen Fräsern';
+    const fest = S.lock !== null ? `festgesetztem ${fd(S.lock)} und ` : '';
+    const mit = `mit ${fest}den vorhandenen Fräsern` + (S.added.length ? ' und den Ergänzungen' : '');
+    // Kurzzeile der eingeklappten Abdeckung (Handy)
+    const ext = uAll.length ? `R ${fmt(Math.min(...uAll.map((q) => q[0])))} – ${fmt(Math.max(...uAll.map((q) => q[1])))}` : 'nichts erreichbar';
+    const sum = (st) => { $('abd-sum').textContent = (S.lock !== null ? `${fd(S.lock)} fest · ` : '') + ext + ' · ' + st; };
     let msg, opt = true;
     if (single) {
       // dieselbe Toleranz wie die Szenarien (nötige Breite auf 0,1 mm)
-      if (pairRows(S.tlo).some((r) => !r.off)) { box.hidden = true; return; }
+      if (pairRows(S.tlo).some((r) => !r.off)) { box.hidden = true; sum('Ziel erreichbar'); return; }
+      sum('Ziel nicht erreichbar');
       msg = `${tl} ist ${mit} bei ${bw} Lamelle nicht erreichbar.`;
       if (oneW) { msg += ' Die Szenarien zeigen, welche Breite nötig wäre.'; opt = false; }
     } else if (oneW) {
       // eine einzelne Breite gibt je Paar nur einen Radius; einen Bereich deckt nur eine Breitenspanne ab
       const n = uAll.filter(([a]) => a >= S.tlo - 1e-6 && a <= S.thi + 1e-6).length;
+      sum(`${n} ${n === 1 ? 'Radius' : 'Radien'} im Ziel`);
       msg = `Bei einer einzelnen Lamellenbreite gibt jedes Fräserpaar genau einen Radius; ${n === 0 ? 'keiner liegt' : n === 1 ? 'einer davon liegt' : `${n} davon liegen`} im ${tl}. Einen Bereich deckt nur eine Breitenspanne ab.`;
       opt = false;
     } else {
-      if (KV.covers(uAll, S.tlo, S.thi)) { box.hidden = true; return; }
+      if (KV.covers(uAll, S.tlo, S.thi)) { box.hidden = true; sum('Ziel erreichbar'); return; }
       let part = 0;
       for (const [a, b] of uAll) { const o = Math.min(b, S.thi) - Math.max(a, S.tlo); if (o > 0) part += o; }
       const q = part / (S.thi - S.tlo), pct = Math.floor(q * 100);
       msg = `${tl} ist ${mit} bei ${bw} Lamelle ${pct >= 1 ? `zu ${pct} % erreichbar.` : q > 0 ? 'zu unter 1 % erreichbar.' : 'nicht erreichbar.'}`;
+      sum(pct >= 1 ? `Ziel zu ${pct} %` : q > 0 ? 'Ziel zu unter 1 %' : 'Ziel nicht erreichbar');
     }
     const m = document.createElement('span'); m.textContent = msg + ' ';
     const parts = [m];
@@ -1550,7 +1626,20 @@ self.onmessage = (e) => {
     box.replaceChildren(...parts); box.hidden = false;
   };
   let lastAx = null;
+  // Warnhinweis unter Abdeckung und Szenarien, solange ein Fräser festgesetzt ist
+  const renderLock = () => {
+    for (const id of ['lock-abd', 'lock-scen']) {
+      const e = $(id);
+      if (S.lock === null) { e.hidden = true; continue; }
+      e.innerHTML = `<span class="lki">${LOCK_SVG}</span><span>Nur Ergebnisse, bei denen eine Seite mit ${fd(S.lock)} entsteht.</span>`;
+      e.hidden = false;
+    }
+  };
   const renderAll = () => {
+    // die Festsetzung gilt nur, solange es den Fräser gibt
+    if (S.lock !== null && !KV.uniq([...S.exist, ...S.added]).includes(KV.uniq([S.lock])[0])) { S.lock = null; save(); }
+    KV.setLock(S.lock);
+    renderLock();
     renderSum();
     chipRow($('chips-ex'), 'exist', false);
     chipRow($('chips-add'), 'added', true);

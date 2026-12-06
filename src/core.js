@@ -23,10 +23,14 @@ const KVF = () => {
 
   const r2 = (v) => Math.round(v * 100) / 100;
   const uniq = (cuts) => [...new Set(cuts.map(r2))].sort((a, b) => a - b);
+  // ein festgesetzter Fräser: dann zählen nur Paare, bei denen eine Seite mit ihm entsteht
+  let LOCK = null;
+  const setLock = (v) => { LOCK = v == null ? null : r2(v); };
+  const okPair = (hi, lo) => hi >= AMIN && hi !== lo && (LOCK === null || hi === LOCK || lo === LOCK);
   const pairs = (cuts) => {
     const u = uniq(cuts), out = [];
     for (let i = 0; i < u.length; i++) for (let j = i + 1; j < u.length; j++) {
-      if (u[j] < AMIN) continue;
+      if (!okPair(u[j], u[i])) continue;
       out.push({ hi: u[j], lo: u[i], d: u[j] - u[i] });
     }
     return out;
@@ -97,8 +101,8 @@ const KVF = () => {
     const cache = new Map();
     const rng = (hi, lo) => { const k = Math.round(hi * 100) * 100000 + Math.round(lo * 100); let r = cache.get(k); if (!r) { r = range({ hi, lo }, bmin, bmax); cache.set(k, r); } return r; };
     const exIv = [];
-    for (let i = 0; i < ex.length; i++) for (let j = i + 1; j < ex.length; j++) if (ex[j] >= AMIN) { const r = rng(ex[j], ex[i]); if (isFinite(r[0])) exIv.push(r); }
-    const add = (iv, a, b) => { const hi = a > b ? a : b, lo = a > b ? b : a; if (hi >= AMIN && hi !== lo) { const r = rng(hi, lo); if (isFinite(r[0])) iv.push(r); } };
+    for (let i = 0; i < ex.length; i++) for (let j = i + 1; j < ex.length; j++) if (okPair(ex[j], ex[i])) { const r = rng(ex[j], ex[i]); if (isFinite(r[0])) exIv.push(r); }
+    const add = (iv, a, b) => { const hi = a > b ? a : b, lo = a > b ? b : a; if (okPair(hi, lo)) { const r = rng(hi, lo); if (isFinite(r[0])) iv.push(r); } };
     const covOf = (combo) => {
       const iv = exIv.slice();
       for (let i = 0; i < combo.length; i++) { for (const e of ex) add(iv, combo[i], e); for (let j = i + 1; j < combo.length; j++) add(iv, combo[i], combo[j]); }
@@ -210,7 +214,7 @@ const KVF = () => {
     const coef = (hi, lo) => [2 * Math.sin(rad(hi - lo) / 2), H * (Math.tan(rad(hi)) + Math.tan(rad(lo))) / 2];
     // beste Breite je Radius aus den vorhandenen Fräsern
     const exBest = new Float64Array(NS).fill(Infinity);
-    const fold = (best, hi, lo) => { if (hi < AMIN || hi === lo) return; const b0 = bLow(bmin, hi, lo); if (b0 > bmax) return; const [s, c0] = coef(hi, lo); for (let k = 0; k < NS; k++) { const b = Rs[k] * s + c0; if (b >= b0 - 1e-6 && b <= bmax + 1e-6 && b < best[k]) best[k] = b; } };
+    const fold = (best, hi, lo) => { if (!okPair(hi, lo)) return; const b0 = bLow(bmin, hi, lo); if (b0 > bmax) return; const [s, c0] = coef(hi, lo); for (let k = 0; k < NS; k++) { const b = Rs[k] * s + c0; if (b >= b0 - 1e-6 && b <= bmax + 1e-6 && b < best[k]) best[k] = b; } };
     for (let i = 0; i < ex.length; i++) for (let j = i + 1; j < ex.length; j++) fold(exBest, ex[j], ex[i]);
     const score = (combo) => {
       const best = Float64Array.from(exBest);
@@ -373,7 +377,7 @@ const KVF = () => {
     return { lams, backA: backing(lams, 'A'), backB: backing(lams, 'B') };
   };
 
-  return { H, T, AMIN, bmid, radius, bneed, bLow, pairs, union, cover, groups, best, covers, search, suggest, widen, optimize, scenarioRadii, chain, backing, wall, uniq };
+  return { H, T, AMIN, setLock, bmid, radius, bneed, bLow, pairs, union, cover, groups, best, covers, search, suggest, widen, optimize, scenarioRadii, chain, backing, wall, uniq };
 };
 const KV = KVF();
 if (typeof module !== 'undefined') module.exports = KV;

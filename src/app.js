@@ -70,12 +70,12 @@
   };
 
   // ---------- Zustand ----------
-  const S = { exist: [0, 15, 30], added: [], bmin: 20, bmax: 40, tlo: 1000, thi: 2000, step: 0.5, nmax: 3, amin: 10, amax: 20, variants: null, fb: null, opt: null };
+  const S = { exist: [0, 15, 30], added: [], bmin: 20, bmax: 40, tlo: 1000, thi: 2000, step: 0.5, nmax: 3, amin: 10, amax: 20, lock: null, variants: null, fb: null, opt: null };
   try {
     const st = JSON.parse(localStorage.getItem('kv-state') || 'null');
-    if (st && Array.isArray(st.exist)) Object.assign(S, { exist: st.exist, added: st.added || [], bmin: st.bmin ?? 20, bmax: st.bmax ?? 40, tlo: st.tlo ?? 1000, thi: st.thi ?? 2000, step: st.step ?? 0.5, nmax: st.nmax ?? 3, amin: st.amin ?? 10, amax: st.amax ?? 20 });
+    if (st && Array.isArray(st.exist)) Object.assign(S, { exist: st.exist, added: st.added || [], bmin: st.bmin ?? 20, bmax: st.bmax ?? 40, tlo: st.tlo ?? 1000, thi: st.thi ?? 2000, step: st.step ?? 0.5, nmax: st.nmax ?? 3, amin: st.amin ?? 10, amax: st.amax ?? 20, lock: st.lock ?? null });
   } catch (e) { /* ohne Speicher */ }
-  const save = () => { try { localStorage.setItem('kv-state', JSON.stringify({ exist: S.exist, added: S.added, bmin: S.bmin, bmax: S.bmax, tlo: S.tlo, thi: S.thi, step: S.step, nmax: S.nmax, amin: S.amin, amax: S.amax })); } catch (e) { /* egal */ } };
+  const save = () => { try { localStorage.setItem('kv-state', JSON.stringify({ exist: S.exist, added: S.added, bmin: S.bmin, bmax: S.bmax, tlo: S.tlo, thi: S.thi, step: S.step, nmax: S.nmax, amin: S.amin, amax: S.amax, lock: S.lock })); } catch (e) { /* egal */ } };
   const sameSet = (a, b) => { const x = KV.uniq(a), y = KV.uniq(b); return x.length === y.length && x.every((v, i) => v === y[i]); };
 
   // ---------- Vorgaben ----------
@@ -268,12 +268,29 @@
     box.replaceChildren(t, b); box.hidden = false; b.focus({ preventScroll: true });
     clearTimeout(undoTimer); undoTimer = setTimeout(() => { box.hidden = true; }, 6000);
   };
+  // Schloss für den festgesetzten Fräser
+  const LOCK_SVG = '<svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M2.5 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="0.5" y="5" width="9" height="6.5" rx="1" fill="currentColor"/></svg>';
+  const isLocked = (c) => S.lock !== null && Math.abs(S.lock - c) < 1e-9;
+  // ein festgesetzter Fräser aus den Ergänzungen bleibt bei den Vorschlägen stehen; gesucht wird zu ihm passend
+  const lockAdd = () => (S.lock !== null && !KV.uniq(S.exist).includes(KV.uniq([S.lock])[0]) ? [S.lock] : []);
+  const setLock = (c) => { S.lock = isLocked(c) ? null : c; S.variants = null; cancelJob(); save(); renderAll(); };
   const chipRow = (box, list, hatched) => {
     box.replaceChildren();
     for (const c of S[list]) {
       const ch = document.createElement('span'); ch.className = 'chip';
-      ch.appendChild(swatch(colfor(c), hatched));
-      const v = document.createElement('span'); v.className = 'v'; v.textContent = fd(c); ch.appendChild(v);
+      // Antippen setzt den Fräser für eine Seite fest; ein festgesetzter zeigt das Schloss statt des ×
+      const cv = document.createElement('button'); cv.className = 'cv'; cv.type = 'button';
+      cv.setAttribute('aria-pressed', isLocked(c) ? 'true' : 'false');
+      cv.setAttribute('aria-label', `${fd(c)} für eine Seite festsetzen`);
+      cv.appendChild(swatch(colfor(c), hatched));
+      const v = document.createElement('span'); v.className = 'v'; v.textContent = fd(c); cv.appendChild(v);
+      cv.addEventListener('click', () => setLock(c));
+      ch.appendChild(cv);
+      if (isLocked(c)) {
+        const lk = document.createElement('button'); lk.className = 'x lk'; lk.type = 'button'; lk.innerHTML = LOCK_SVG; lk.setAttribute('aria-label', `${fd(c)} lösen`);
+        lk.addEventListener('click', () => setLock(c));
+        ch.appendChild(lk); box.appendChild(ch); continue;
+      }
       const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', `${fd(c)} entfernen`);
       x.addEventListener('click', () => {
         // ein zweiter Tipp direkt danach trifft oft das nachgerückte × und wird ignoriert
@@ -424,6 +441,7 @@
       const src = `const KV = (${KVF.toString()})();
 self.onmessage = (e) => {
   const d = e.data, o = { step: d.step, amin: d.amin, amax: d.amax };
+  KV.setLock(d.lock);
   if (d.kind === 'opt') {
     const res = KV.optimize(d.exist, d.tlo, d.thi, d.bmin, d.bmax, { ...o, nmax: d.nmax, seeds: d.seeds, onStep: (r, n) => self.postMessage({ id: d.id, kind: 'opt', n, r }) });
     const last = res.results[res.results.length - 1];
@@ -479,9 +497,10 @@ self.onmessage = (e) => {
         worker.onerror = () => { if (worker) worker.terminate(); worker = null; noWorker = true; runSync(lastMsg); };
       }
     }
-    const msg = { id: job, kind, exist: [...S.exist], tlo: S.tlo, thi: S.thi, bmin: S.bmin, bmax: S.bmax, step: S.step, nmax: S.nmax, amin: S.amin, amax: S.amax, seeds: [S.added] };
+    const la = lockAdd();
+    const msg = { id: job, kind, exist: [...S.exist, ...la], tlo: S.tlo, thi: S.thi, bmin: S.bmin, bmax: S.bmax, step: S.step, nmax: S.nmax, amin: S.amin, amax: S.amax, lock: S.lock, seeds: [S.added.filter((c) => !la.includes(c))] };
     lastMsg = msg;
-    if (kind === 'opt') S.opt = { rows: [], done: false, nmax: S.nmax, base: KV.optimize(S.exist, S.tlo, S.thi, S.bmin, S.bmax, { nmax: 0 }).base };
+    if (kind === 'opt') S.opt = { rows: [], done: false, nmax: S.nmax, base: KV.optimize(msg.exist, S.tlo, S.thi, S.bmin, S.bmax, { nmax: 0 }).base };
     busy(kind);
     renderAll();
     if (worker) worker.postMessage(msg); else runSync(msg);
@@ -535,10 +554,10 @@ self.onmessage = (e) => {
       const better = !prev || prev.cov === 0 || Math.floor(r.cov * 100) > Math.floor(prev.cov * 100) || (Math.floor(r.cov * 100) === Math.floor(prev.cov * 100) && Math.round(r.mean * 10) < Math.round(prev.mean * 10));
       if (!better) { line(n, txtEl('keine weitere Verbesserung')); continue; }
       const b = document.createElement('button'); b.type = 'button'; b.className = 'vbtn';
-      b.setAttribute('aria-pressed', sameSet(r.combo, S.added) ? 'true' : 'false');
+      b.setAttribute('aria-pressed', sameSet([...lockAdd(), ...r.combo], S.added) ? 'true' : 'false');
       for (const c of r.combo) { b.appendChild(swatch(colfor(c), true)); const t = document.createElement('span'); t.textContent = '+' + fd(c); b.appendChild(t); }
       const w = document.createElement('span'); w.className = 'w'; w.textContent = desc(r); b.appendChild(w);
-      b.addEventListener('click', () => { S.added = [...r.combo]; save(); renderAll(); });
+      b.addEventListener('click', () => { S.added = KV.uniq([...lockAdd(), ...r.combo]); save(); renderAll(); });
       line(n, b); prev = r;
     }
     if (S.opt.needWide) {
@@ -553,7 +572,7 @@ self.onmessage = (e) => {
         const t0 = document.createElement('span'); t0.textContent = `ganz erreichbar mit Lamelle bis ${wd.bmax} mm`; b.appendChild(t0);
         for (const c of combo) { b.appendChild(swatch(colfor(c), true)); const t = document.createElement('span'); t.textContent = '+' + fd(c); b.appendChild(t); }
         b.title = 'übernimmt die Lamellenbreite und sucht die Vorschläge neu';
-        b.addEventListener('click', () => { S.bmax = wd.bmax; S.added = [...combo]; save(); renderWidth(); start('opt'); });
+        b.addEventListener('click', () => { S.bmax = wd.bmax; S.added = KV.uniq([...lockAdd(), ...combo]); save(); renderWidth(); start('opt'); });
         row.appendChild(b);
       }
       box.appendChild(row);
@@ -697,11 +716,12 @@ self.onmessage = (e) => {
       // graue Paare nur, wenn keins in die eingestellte Breite passt (Simon, 05.12.2026)
       const R = S.tlo, rows = pairRows(R), fit = rows.filter((r) => !r.off);
       const bwT = S.bmin === S.bmax ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
-      $('scen-hint').textContent = !rows.length ? '' : fit.length ? `Fräserpaare für R ${fmt(R)} mm bei ${bwT}` : `kein Paar passt bei ${bwT}, grau mit anderer Breite`;
+      $('scen-hint').textContent = !rows.length ? '' : fit.length ? `Fräserpaare für R ${fmt(R)} mm bei ${bwT}` + (S.lock === null ? ' · Fräser antippen, um eine Seite festzusetzen' : '') : `kein Paar passt bei ${bwT}, grau mit anderer Breite`;
       cells = (fit.length ? fit : rows).map((r) => geo({
         R, p: r.p, grey: !!r.off, lab: fmt(R), w: KV.wall(r.p.hi, r.p.lo, r.bx),
         right: `Lamelle ${mm1(r.b)} mm`,
         sub: `${fd(r.p.hi)} / ${fd(r.p.lo)}` + (r.off ? ` · ${mm1(Math.abs(r.off))} mm ${r.off > 0 ? 'breiter' : 'schmaler'} als eingestellt` : ''),
+        rest: r.off ? ` · ${mm1(Math.abs(r.off))} mm ${r.off > 0 ? 'breiter' : 'schmaler'} als eingestellt` : '',
       }));
     } else {
       const radii = KV.scenarioRadii(uAll, 12, S.bmin === S.bmax), rlab = fmtAll(radii);
@@ -740,36 +760,53 @@ self.onmessage = (e) => {
         if (c.right) { const b = document.createElement('span'); b.className = 'small num'; b.textContent = c.right; head.appendChild(b); }
         t.appendChild(head);
         const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = c.sub;
+        // festgesetzter Winkel mit Schloss
+        if (c.p && S.lock !== null && (isLocked(c.p.hi) || isLocked(c.p.lo))) {
+          const ang = (a) => { const f = document.createDocumentFragment(); f.append(fd(a)); if (isLocked(a)) { const k = document.createElement('span'); k.className = 'lki'; k.innerHTML = LOCK_SVG; f.append(k); } return f; };
+          sub.replaceChildren(ang(c.p.hi), ' / ', ang(c.p.lo), c.rest || '');
+        }
         t.appendChild(sub);
         cell.appendChild(t);
         box.appendChild(cell);
       }
     }
+    const nOk = cells.filter((c) => !c.grey).length;
+    $('scen-sum').textContent = single ? (nOk ? `${nOk} ${nOk === 1 ? 'Fräserpaar' : 'Fräserpaare'} für R ${fmt(S.tlo)}` : `kein Fräserpaar für R ${fmt(S.tlo)}`) : `${cells.length} Radien`;
     if (!cells.length) {
       const m = document.createElement('div'); m.className = 'msg'; if (single) m.style.gridColumn = '1 / -1';
-      m.textContent = single && KV.pairs([...S.exist, ...S.added]).length ? `R ${fmt(S.tlo)} mm ist mit diesen Fräsern auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.` : 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°.';
+      m.textContent = single && KV.pairs([...S.exist, ...S.added]).length ? `R ${fmt(S.tlo)} mm ist ${S.lock !== null ? `mit festgesetztem ${fd(S.lock)}` : 'mit diesen Fräsern'} auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.` : S.lock !== null ? `Kein zulässiges Fräserpaar mit ${fd(S.lock)}: der größere Winkel eines Paars muss mindestens 10° haben.` : 'Kein zulässiges Fräserpaar: zwei verschiedene Fräser nötig, der größere ab 10°.';
       box.appendChild(m);
     }
   };
 
   // ---------- Vorgaben und Ergänzen ein- und ausklappen (Handy) ----------
   // Vorgaben startet offen, Ergänzen zu; der letzte Zustand bleibt gespeichert
-  const accordion = (box, head, key, dflt) => {
+  const accordion = (box, head, key, dflt, onOpen) => {
     let closed = dflt;
     try { const v = localStorage.getItem(key); if (v !== null) closed = v === '1'; } catch (e) { /* ohne Speicher */ }
     const apply = () => {
       box.classList.toggle('collapsed', closed);
       head.setAttribute('aria-expanded', closed ? 'false' : 'true');
     };
-    head.addEventListener('click', () => { closed = !closed; try { localStorage.setItem(key, closed ? '1' : '0'); } catch (e) { /* egal */ } apply(); });
+    head.addEventListener('click', () => { closed = !closed; try { localStorage.setItem(key, closed ? '1' : '0'); } catch (e) { /* egal */ } apply(); if (!closed && onOpen) onOpen(); });
     apply();
   };
   accordion(document.querySelector('.ctrl'), $('ctrl-head'), 'kv-collapsed', false);
   accordion($('s-erg'), $('erg-head'), 'kv-erg-collapsed', true);
+  // Abdeckung und Szenarien starten offen; beim Aufklappen neu zeichnen, weil die Breite im eingeklappten Zustand fehlt
+  accordion($('s-abdeckung'), $('abd-head'), 'kv-abd-collapsed', false, () => renderAll());
+  accordion($('s-szenarien'), $('scen-head'), 'kv-scen-collapsed', false, () => renderAll());
   const renderSum = () => {
     const ex = KV.uniq(S.exist).map(fd).join(' '), ad = KV.uniq(S.added).map((c) => '+' + fd(c)).join(' ');
     const bw = S.bmin === S.bmax ? fw(S.bmin) : `${fw(S.bmin)} – ${fw(S.bmax)}`, rt = S.tlo === S.thi ? fmt(S.tlo) : `${fmt(S.tlo)} – ${fmt(S.thi)}`;
     $('ctrl-sum').textContent = `R ${rt} · ${bw} mm · ${ex}${ad ? ' ' + ad : ''}`;
+    // festgesetzter Fräser in der Kurzzeile mit Schloss
+    if (S.lock !== null) {
+      const sum = $('ctrl-sum'), parts = [`R ${rt} · ${bw} mm ·`];
+      const cuts = [...KV.uniq(S.exist).map((c) => [c, fd(c)]), ...KV.uniq(S.added).map((c) => [c, '+' + fd(c)])];
+      sum.replaceChildren(parts[0]);
+      for (const [c, t] of cuts) { sum.append(' ' + t); if (isLocked(c)) { const k = document.createElement('span'); k.className = 'lki'; k.innerHTML = LOCK_SVG; sum.append(k); } }
+    }
     $('erg-sum').textContent = `${ad || 'noch keine Ergänzung'} · ${$('a-val').textContent}`;
   };
 
@@ -779,24 +816,31 @@ self.onmessage = (e) => {
     const box = $('reach'), single = S.tlo === S.thi, oneW = S.bmin === S.bmax;
     const tl = single ? `Ziel R ${fmt(S.tlo)} mm` : `Ziel R ${fmt(S.tlo)} – ${fmt(S.thi)} mm`;
     const bw = oneW ? `${fw(S.bmin)} mm` : `${fw(S.bmin)} – ${fw(S.bmax)} mm`;
-    const mit = S.added.length ? 'mit den vorhandenen Fräsern und den Ergänzungen' : 'mit den vorhandenen Fräsern';
+    const fest = S.lock !== null ? `festgesetztem ${fd(S.lock)} und ` : '';
+    const mit = `mit ${fest}den vorhandenen Fräsern` + (S.added.length ? ' und den Ergänzungen' : '');
+    // Kurzzeile der eingeklappten Abdeckung (Handy)
+    const ext = uAll.length ? `R ${fmt(Math.min(...uAll.map((q) => q[0])))} – ${fmt(Math.max(...uAll.map((q) => q[1])))}` : 'nichts erreichbar';
+    const sum = (st) => { $('abd-sum').textContent = (S.lock !== null ? `${fd(S.lock)} fest · ` : '') + ext + ' · ' + st; };
     let msg, opt = true;
     if (single) {
       // dieselbe Toleranz wie die Szenarien (nötige Breite auf 0,1 mm)
-      if (pairRows(S.tlo).some((r) => !r.off)) { box.hidden = true; return; }
+      if (pairRows(S.tlo).some((r) => !r.off)) { box.hidden = true; sum('Ziel erreichbar'); return; }
+      sum('Ziel nicht erreichbar');
       msg = `${tl} ist ${mit} bei ${bw} Lamelle nicht erreichbar.`;
       if (oneW) { msg += ' Die Szenarien zeigen, welche Breite nötig wäre.'; opt = false; }
     } else if (oneW) {
       // eine einzelne Breite gibt je Paar nur einen Radius; einen Bereich deckt nur eine Breitenspanne ab
       const n = uAll.filter(([a]) => a >= S.tlo - 1e-6 && a <= S.thi + 1e-6).length;
+      sum(`${n} ${n === 1 ? 'Radius' : 'Radien'} im Ziel`);
       msg = `Bei einer einzelnen Lamellenbreite gibt jedes Fräserpaar genau einen Radius; ${n === 0 ? 'keiner liegt' : n === 1 ? 'einer davon liegt' : `${n} davon liegen`} im ${tl}. Einen Bereich deckt nur eine Breitenspanne ab.`;
       opt = false;
     } else {
-      if (KV.covers(uAll, S.tlo, S.thi)) { box.hidden = true; return; }
+      if (KV.covers(uAll, S.tlo, S.thi)) { box.hidden = true; sum('Ziel erreichbar'); return; }
       let part = 0;
       for (const [a, b] of uAll) { const o = Math.min(b, S.thi) - Math.max(a, S.tlo); if (o > 0) part += o; }
       const q = part / (S.thi - S.tlo), pct = Math.floor(q * 100);
       msg = `${tl} ist ${mit} bei ${bw} Lamelle ${pct >= 1 ? `zu ${pct} % erreichbar.` : q > 0 ? 'zu unter 1 % erreichbar.' : 'nicht erreichbar.'}`;
+      sum(pct >= 1 ? `Ziel zu ${pct} %` : q > 0 ? 'Ziel zu unter 1 %' : 'Ziel nicht erreichbar');
     }
     const m = document.createElement('span'); m.textContent = msg + ' ';
     const parts = [m];
@@ -805,7 +849,20 @@ self.onmessage = (e) => {
     box.replaceChildren(...parts); box.hidden = false;
   };
   let lastAx = null;
+  // Warnhinweis unter Abdeckung und Szenarien, solange ein Fräser festgesetzt ist
+  const renderLock = () => {
+    for (const id of ['lock-abd', 'lock-scen']) {
+      const e = $(id);
+      if (S.lock === null) { e.hidden = true; continue; }
+      e.innerHTML = `<span class="lki">${LOCK_SVG}</span><span>Nur Ergebnisse, bei denen eine Seite mit ${fd(S.lock)} entsteht.</span>`;
+      e.hidden = false;
+    }
+  };
   const renderAll = () => {
+    // die Festsetzung gilt nur, solange es den Fräser gibt
+    if (S.lock !== null && !KV.uniq([...S.exist, ...S.added]).includes(KV.uniq([S.lock])[0])) { S.lock = null; save(); }
+    KV.setLock(S.lock);
+    renderLock();
     renderSum();
     chipRow($('chips-ex'), 'exist', false);
     chipRow($('chips-add'), 'added', true);
