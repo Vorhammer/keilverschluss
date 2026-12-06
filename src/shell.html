@@ -111,6 +111,8 @@ h2 { position: relative; }
 /* jede Fräser-Zeile ist gleich hoch, damit auch umbrochene Einträge mittig zwischen den Linien stehen */
 .chips { --ch: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: var(--ch); }
+.tail { display: inline-flex; align-items: center; column-gap: inherit; }
+.tail:has(.addform) { flex-wrap: wrap; }
 .chip .sw { width: 13px; height: 13px; flex: none; }
 .chip .v { font-weight: 400; font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; }
 .x { background: none; border: 0; color: var(--mu); font-size: 14px; cursor: pointer; padding: 2px 4px; line-height: 1; }

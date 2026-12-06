@@ -314,7 +314,10 @@
       i.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(true, false); if (e.key === 'Escape') commit(false, false); });
       i.addEventListener('blur', () => setTimeout(() => { if (!okDown && document.activeElement !== i) commit(true, true); }, 150));
     });
-    box.appendChild(add);
+    // das „+“ steht nie allein in einer Zeile: es hängt am letzten Fräser, beide brechen nur gemeinsam um
+    const tail = document.createElement('span'); tail.className = 'tail';
+    if (box.lastElementChild) tail.appendChild(box.lastElementChild);
+    tail.appendChild(add); box.appendChild(tail);
   };
 
   // ---------- Zielradius und Optimierung ----------
