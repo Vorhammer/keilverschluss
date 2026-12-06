@@ -30,7 +30,7 @@ h2 { position: relative; }
 .val { font-weight: 400; font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .small { font-size: 11px; color: var(--mu); }
 .num { font-variant-numeric: tabular-nums; }
-.hint { color: var(--mu); font-size: 11px; margin-left: auto; font-weight: 400; letter-spacing: 0; }
+.hint { color: var(--mu); font-size: 11px; line-height: 1.4; margin-left: auto; font-weight: 400; letter-spacing: 0; text-align: right; }
 
 /* Info-Bubble */
 .info { position: static; display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--mu); border-radius: 50%; font-size: 9px; font-weight: 500; color: var(--mu); cursor: help; letter-spacing: 0; flex: none; }
@@ -237,7 +237,13 @@ h2 { position: relative; }
   .out .sbody { padding-top: 12px; }
   .out .sbody > h2 { font-size: 11px; letter-spacing: 0; margin: 0 0 12px; color: var(--mu); }
   .out .sbody > h2 .h2t { display: none; }
-  .out .sbody > h2 .hint { margin-left: 0; }
+  .out .sbody > h2 .hint { margin-left: 0; text-align: left; }
+  /* 12 px zwischen allem Sichtbaren auch hier: Weißraum oben im Diagramm und unter den Zellen ausgleichen */
+  .out .sbody > h2 { margin-bottom: 14px; }
+  .out .lockwarn { margin-bottom: 9.5px; }
+  .out .chart { margin-top: -7.5px; }
+  #s-abdeckung { padding-bottom: 2.5px; }
+  #s-szenarien { padding-bottom: 0; }
   /* Gleichmäßiger Rhythmus: zwischen allem Sichtbaren (Linie, Text, Pille, Fräserzeile) liegen überall 12 px.
      Die halben Pixel gleichen aus, dass die Schrift in ihrer Zeile etwas Luft über und unter den Buchstaben hat. */
   .ctrl .ctl, .erg .ctl { padding-block: 0; gap: 13.5px; }
