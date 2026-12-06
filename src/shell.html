@@ -39,7 +39,6 @@ h2 { position: relative; }
 @media (hover: hover) { .info:hover .tip { display: block; } }
 .info:focus-visible .tip, .info.open .tip { display: block; }
 .tip svg { display: block; width: 100%; height: auto; margin-top: 10px; }
-.info .tip:has(svg) { width: min(380px, calc(100vw - 32px)); }
 
 /* Zeilen mit Regler */
 .ctl { display: grid; gap: 4px; padding-block: 8px; }
@@ -160,7 +159,7 @@ h2 { position: relative; }
 .erg .optlist { gap: 2px; margin-top: 12px; }
 .erg .orow { gap: 0; padding-left: 6px; align-items: flex-start; min-height: 29px; }
 .erg .orow > .msg { padding: 7px 6px 7px 4px; }
-.erg .orow > .small:first-child { width: 16px; text-align: left; padding-top: 7px; line-height: 1.4; }
+.erg .orow > .small:first-child { flex: none; width: 16px; text-align: left; padding-top: 7px; line-height: 1.4; }
 .erg .vbtn { flex: 1; border: 0; padding: 7px 6px 7px 4px; gap: 6px; background: none; }
 .erg .vbtn:focus-visible { outline: 1px solid var(--mu); outline-offset: -1px; }
 .erg .vbtn .w { margin-left: auto; padding-left: 12px; }
@@ -186,6 +185,8 @@ h2 { position: relative; }
 .chead .ttl { font-size: 17px; font-weight: 400; color: var(--fg); letter-spacing: -0.01em; flex: none; }
 .chead .sum { flex: 1; color: var(--mu) !important; min-width: 0; color: var(--fg); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .info-erg { display: none; position: static; }
+/* der Knopf und sein „i“ brechen nur gemeinsam um */
+.optgo { display: inline-flex; align-items: center; gap: 6px; }
 .erg .askrow { position: relative; }
 .chead .chev { display: inline-grid; place-items: center; width: 28px; height: 28px; transition: transform .2s; }
 /* Handy und Tablet: Steuerung bleibt oben stehen */
@@ -205,6 +206,7 @@ h2 { position: relative; }
   /* Raster und Bis brechen untereinander um: Stepper bündig, Button so hoch wie die Stepper */
   .erg .raster .lbl { min-width: 58px; }
   .erg .info-erg { display: inline-grid; }
+  .info .tip:has(svg) { width: min(380px, calc(100vw - 32px)); }
   /* zwei aufklappbare Bereiche mit gleicher Kopfzeile; ihre Unterkante läuft über die volle Breite, Linien innen enden am Seitenrand */
   .chead { display: flex; border-bottom: 1px solid var(--rule); }
   .ctrl.collapsed section, .erg.collapsed .ebody { display: none; }
@@ -260,6 +262,7 @@ h2 { position: relative; }
   .x { padding: 6px 10px; margin: -6px -6px; }
   .stp { width: 34px; height: 34px; }
   .erg .btn { min-height: 34px; }
+  .erg .raster .lbl { min-width: 58px; }
 }
 </style>
 
@@ -309,7 +312,7 @@ h2 { position: relative; }
 
     <section class="erg collapsed" id="s-erg">
       <button class="chead" id="erg-head" type="button" aria-expanded="false" aria-controls="erg-body"><span class="ttl">Ergänzen</span><span class="sum" id="erg-sum"></span><span class="chev" aria-hidden="true"><svg width="12" height="8" viewBox="0 0 12 8"><path d="M1 6.5 6 1.5l5 5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span></button>
-      <h2>Ergänzen <span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht bis zu so viele zusätzliche Fräser, wie unter „Bis“ eingestellt ist, die den Zielradius abdecken und dabei im Mittel die schmalsten Lamellen brauchen. Jede Zeile ist der beste Vorschlag für diese Anzahl. Antippen übernimmt ihn als Ergänzung bei den Fräsern; die Abdeckung zeigt sie schraffiert.</span></span></h2>
+      <h2>Ergänzen <span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht für jede Anzahl zusätzlicher Fräser bis zum Wert unter „Bis“ die Kombination, die den Zielradius abdeckt und dabei im Mittel die schmalsten Lamellen braucht. Jede Zeile ist der beste Vorschlag für diese Anzahl. Antippen übernimmt ihn als Ergänzung bei den Fräsern; die Abdeckung zeigt sie schraffiert.</span></span></h2>
       <div class="ebody" id="erg-body">
           <div class="ctl">
             <div class="top">
@@ -325,7 +328,7 @@ h2 { position: relative; }
           <div class="askrow">
             <span class="raster"><span class="lbl">Raster <span class="info" tabindex="0">i<span class="tip">Abstufung, in der es neue Fräser gibt. Feineres Raster erlaubt kleinere Knicke und damit größere Radien. Vorhandene Fräser sind davon nicht betroffen.</span></span></span><button class="stp" id="st-m" type="button" aria-label="Raster feiner">−</button><span class="val" id="st-v">0,5°</span><button class="stp" id="st-p" type="button" aria-label="Raster gröber">+</button></span>
             <span class="raster"><span class="lbl">Bis <span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht für jede Anzahl zusätzlicher Fräser, von 1 bis zum eingestellten Wert, die Kombination, die den Zielradius möglichst vollständig abdeckt und dabei im Mittel die schmalsten Lamellen braucht. Ausgewertet an 81 gleichmäßig verteilten Radien im Ziel, die Ränder eingeschlossen. Ø ist die mittlere, max die breiteste nötige Lamelle. Ab vier Fräsern und bei feinem Raster wird mit Vorauswahl gesucht. Erreicht auch die größte Anzahl das Ziel nicht ganz, erscheint die kleinste Lamellenbreite bis 60 mm, mit der es ginge.</span></span></span><button class="stp" id="n-m" type="button" aria-label="weniger Fräser">−</button><span class="val" id="n-v">3</span><button class="stp" id="n-p" type="button" aria-label="mehr Fräser">+</button><span class="lbl" style="margin-left:4px">Fräser</span></span>
-            <button class="btn" id="opt" type="button">Fräser vorschlagen</button><span class="lbl info-erg"><span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht bis zu so viele zusätzliche Fräser, wie unter „Bis“ eingestellt ist, die den Zielradius abdecken und dabei im Mittel die schmalsten Lamellen brauchen. Jede Zeile ist der beste Vorschlag für diese Anzahl. Antippen übernimmt ihn als Ergänzung bei den Fräsern; die Abdeckung zeigt sie schraffiert.</span></span></span>
+            <span class="optgo"><button class="btn" id="opt" type="button">Fräser vorschlagen</button><span class="lbl info-erg"><span class="info" tabindex="0">i<span class="tip">„Fräser vorschlagen“ sucht für jede Anzahl zusätzlicher Fräser bis zum Wert unter „Bis“ die Kombination, die den Zielradius abdeckt und dabei im Mittel die schmalsten Lamellen braucht. Jede Zeile ist der beste Vorschlag für diese Anzahl. Antippen übernimmt ihn als Ergänzung bei den Fräsern; die Abdeckung zeigt sie schraffiert.</span></span></span></span>
           </div>
           <div class="optlist" id="opt-list"></div>
       </div>

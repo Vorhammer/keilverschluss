@@ -285,7 +285,7 @@
       ch.appendChild(x);
       box.appendChild(ch);
     }
-    const add = document.createElement('button'); add.className = 'add'; add.type = 'button'; add.innerHTML = '+<span class="t"> Fräser</span>'; add.setAttribute('aria-label', list === 'exist' ? 'vorhandenen Fräser hinzufügen' : 'Ergänzung hinzufügen');
+    const add = document.createElement('button'); add.className = 'add'; add.type = 'button'; add.innerHTML = '+<span class="t"> Fräser</span>'; add.setAttribute('aria-label', list === 'exist' ? 'vorhandenen Fräser hinzufügen' : 'Fräser als Ergänzung hinzufügen');
     add.addEventListener('click', () => {
       const f = document.createElement('span'); f.className = 'addform';
       const i = document.createElement('input'); i.type = 'text'; i.inputMode = 'decimal'; i.placeholder = '°'; i.setAttribute('aria-label', 'Flankenwinkel in Grad');
@@ -824,6 +824,18 @@ self.onmessage = (e) => {
     document.querySelectorAll('.info.open').forEach((x) => { if (x !== i) x.classList.remove('open'); });
     if (i) i.classList.toggle('open');
   });
+  // eine Info-Blase, die über den rechten Rand ragen würde, nach links schieben (16 px Rand wie die Seite)
+  const fitTip = (e) => {
+    const i = e.target.closest && e.target.closest('.info'); if (!i) return;
+    const tip = i.querySelector('.tip'); if (!tip) return;
+    tip.style.marginLeft = '';
+    requestAnimationFrame(() => {
+      const r = tip.getBoundingClientRect(); if (!r.width) return;
+      const over = r.right - (document.documentElement.clientWidth - 16);
+      if (over > 0) tip.style.marginLeft = -Math.min(over, r.left - 16) + 'px';
+    });
+  };
+  for (const ev of ['mouseover', 'focusin', 'click']) document.addEventListener(ev, fitTip);
   // gespeicherte Werte prüfen: außerhalb der Regler zurück auf Standard, sonst auf das Raster
   const okRange = (lo, hi, mn, mx, gap) => isFinite(lo) && isFinite(hi) && lo >= mn && hi <= mx && hi - lo >= gap;
   if (!okRange(S.tlo, S.thi, 30, 5000, 0)) { S.tlo = 1000; S.thi = 2000; }
