@@ -725,7 +725,7 @@ self.onmessage = (e) => {
       return Object.assign(c, { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) });
     };
     let cells;
-    if (!single) $('scen-hint').textContent = 'je Radius die schmalste Lamelle';
+    if (!single) $('scen-hint').textContent = 'im Zielbereich, je Radius die schmalste Lamelle';
     if (single) {
       // einzelner Zielradius: je Paar eine Zelle mit diesem Radius; außerhalb der eingestellten Breite grau mit Abstand
       // graue Paare nur, wenn keins in die eingestellte Breite passt (Simon, 05.12.2026)
@@ -748,14 +748,13 @@ self.onmessage = (e) => {
         const dd = 2 * Math.asin(Math.min(bm / (2 * R), 1)) * 180 / Math.PI;
         return geo({ R, p: null, grey: true, lab: rlab[i], w: KV.wall(15, 15 - dd, S.bmin), right: '', sub: 'nicht abbildbar' });
       });
-      // eine Zelle nur, wenn sie sich von der vorigen unterscheidet (anderes Paar oder andere Lamellenbreite);
-      // Anfang und Ende des Ziels bleiben, Lücken (grau) werden alle gezeigt
-      const same = (x, y) => x && y && !x.grey && !y.grey && x.p.hi === y.p.hi && x.p.lo === y.p.lo && x.right === y.right;
-      const kept = cells.length ? [cells[0]] : [];
-      for (let k = 1; k < cells.length; k++) {
-        const c = cells[k], last = k === cells.length - 1;
-        if (!last) { if (!same(c, kept[kept.length - 1])) kept.push(c); continue; }
-        if (same(c, kept[kept.length - 1]) && kept.length > 1) kept.pop();
+      // aufeinanderfolgende gleiche Zellen (gleiches Paar, gleiche Lamellenbreite) werden eine Zelle mit Radiusbereich, etwa „R 1 000 – 1 020“;
+      // Lücken (grau) bleiben einzeln, damit jede sichtbar ist
+      const same = (x, y) => !x.grey && !y.grey && x.p.hi === y.p.hi && x.p.lo === y.p.lo && x.right === y.right;
+      const kept = [];
+      for (const c of cells) {
+        const prev = kept[kept.length - 1];
+        if (prev && same(c, prev)) { prev.lab = `${prev.lab.split(' – ')[0]} – ${c.lab}`; continue; }
         kept.push(c);
       }
       cells = kept;
@@ -797,7 +796,7 @@ self.onmessage = (e) => {
       }
     }
     const nOk = cells.filter((c) => !c.grey).length;
-    $('scen-sum').textContent = single ? (nOk ? `${nOk} ${nOk === 1 ? 'Fräserpaar' : 'Fräserpaare'} für R ${fmt(S.tlo)}` : `kein Fräserpaar für R ${fmt(S.tlo)}`) : (cells.length ? `${cells.length} ${cells.length === 1 ? 'Radius' : 'Radien'}` : 'keine Radien');
+    $('scen-sum').textContent = single ? (nOk ? `${nOk} ${nOk === 1 ? 'Fräserpaar' : 'Fräserpaare'} für R ${fmt(S.tlo)}` : `kein Fräserpaar für R ${fmt(S.tlo)}`) : (cells.length ? `${cells.length} ${cells.length === 1 ? 'Szenario' : 'Szenarien'}` : 'keine Szenarien');
     if (!cells.length) {
       const m = document.createElement('div'); m.className = 'msg'; m.style.gridColumn = '1 / -1';
       m.textContent = single && KV.pairs([...S.exist, ...S.added]).length ? `R ${fmt(S.tlo)} mm ist ${S.lock !== null ? `mit festgesetztem ${fd(S.lock)}` : 'mit diesen Fräsern'} auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.` : noPairMsg();
