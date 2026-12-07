@@ -1602,13 +1602,14 @@ self.onmessage = (e) => {
         const t = document.createElement('div');
         const head = document.createElement('div'); head.className = 'head';
         const r = document.createElement('span'); r.className = 'r'; r.textContent = 'R ' + c.lab; head.appendChild(r);
-        if (c.right) { const b = document.createElement('span'); b.className = 'small num'; b.textContent = c.right; head.appendChild(b); }
         t.appendChild(head);
-        const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = c.sub;
+        // Lamellenbreite immer in der Unterzeile vor dem Paar, damit jede Zelle gleich aufgebaut ist, auch mit Radiusbereich
+        const pre = c.right ? c.right + ' · ' : '';
+        const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = pre + c.sub;
         // festgesetzter Winkel mit Schloss
         if (c.p && S.lock !== null && (isLocked(c.p.hi) || isLocked(c.p.lo))) {
           const ang = (a) => { const f = document.createDocumentFragment(); f.append(fd(a)); if (isLocked(a)) { const k = document.createElement('span'); k.className = 'lki'; k.innerHTML = LOCK_SVG; f.append(k); } return f; };
-          sub.replaceChildren(ang(c.p.hi), ' / ', ang(c.p.lo), c.rest || '');
+          sub.replaceChildren(pre, ang(c.p.hi), ' / ', ang(c.p.lo), c.rest || '');
         }
         t.appendChild(sub);
         cell.appendChild(t);
