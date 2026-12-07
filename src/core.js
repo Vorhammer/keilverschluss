@@ -292,34 +292,34 @@ const KVF = () => {
   };
 
   // runde Radien
-  const STEPS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10];
-  const niceUp = (v) => { const e = Math.pow(10, Math.floor(Math.log10(v))), m = v / e; for (const s of STEPS) if (m <= s * 1.0001) return s * e; return 10 * e; };
-  const niceDown = (v) => { const e = Math.pow(10, Math.floor(Math.log10(v))), m = v / e; let b = 1; for (const s of STEPS) if (s <= m * 1.0001) b = s; return b * e; };
-  const scenarioRadii = (u, n = 12, points = false) => {
-    if (!u.length) return [];
-    // Lamellenbreite auf einem Wert: nur die einzelnen Radien zeigen, ungerundet, bei mehr als n gleichmäßig ausgewählt.
-    // Der Anfang jedes Eintrags ist immer der Radius eines Paars, auch wenn union fast gleiche Radien zusammengefasst hat.
+  // runder Schritt 1, 2 oder 5 mal Zehnerpotenz, höchstens d, mindestens 1 mm
+  const niceStep = (d) => { if (d < 1) return 1; const e = Math.pow(10, Math.floor(Math.log10(d))), m = d / e; return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * e; };
+  // Szenario-Radien im Zielbereich lo … hi: geometrisch verteilt (gleiches Verhältnis, weil der Knick vom Verhältnis abhängt),
+  // je auf einen runden Schritt bis zum halben Abstand zur Nachbarin gerundet; Anfang und Ende des Ziels sind immer dabei.
+  const scenarioRadii = (lo, hi, u, n = 12, points = false) => {
+    const inT = (v) => v >= lo - 1e-6 && v <= hi + 1e-6;
+    // Lamellenbreite auf einem Wert: nur die einzelnen Radien der Paare im Ziel, bei mehr als n gleichmäßig ausgewählt
     if (points) {
-      const pts = u.map(([a]) => a);
+      const pts = u.map(([a]) => a).filter(inT);
       return pts.length <= n ? pts : Array.from({ length: n }, (_, k) => pts[Math.round(k * (pts.length - 1) / (n - 1))]);
     }
-    const lo = u[0][0], hi = u[u.length - 1][1];
-    const raw = Array.from({ length: n }, (_, k) => lo * Math.pow(hi / lo, k / (n - 1)));
-    let vals = raw.map((v, k) => (k === 0 ? niceUp(v) : k === n - 1 || niceUp(v) > hi * 1.0001 ? niceDown(v) : niceUp(v)));
+    if (hi - lo < 1e-6) return [lo];
+    const r = Math.pow(hi / lo, 1 / (n - 1));
+    let vals = [lo, hi];
+    for (let k = 1; k < n - 1; k++) { const v = lo * Math.pow(r, k), st = niceStep(v * (r - 1) / 2); vals.push(Math.round(v / st) * st); }
     const inside = (v) => u.some(([a, b]) => v >= a - 1e-6 && v <= b + 1e-6);
-    // jeder abgedeckte Bereich bekommt mindestens einen Radius
-    for (const [a, b] of u) {
-      if (vals.some((v) => v >= a - 1e-6 && v <= b + 1e-6)) continue;
-      let v = niceUp(a);
-      if (v > b) { const m = Math.sqrt(a * b), e = Math.pow(10, Math.floor(Math.log10(m)) - 1); v = Math.round(m / e) * e; }
-      // sehr schmaler Bereich: dann eben die Mitte, auch wenn sie nicht rund ist
-      if (v < a - 1e-6 || v > b + 1e-6) v = (a + b) / 2;
+    // jeder abgedeckte Bereich im Ziel bekommt mindestens einen Radius
+    for (const [a0, b0] of u) {
+      const a = Math.max(a0, lo), b = Math.min(b0, hi);
+      if (a > b + 1e-6 || vals.some((v) => v >= a - 1e-6 && v <= b + 1e-6)) continue;
+      const m = (a + b) / 2, st = niceStep((b - a) / 2); let v = Math.round(m / st) * st;
+      if (v < a - 1e-6 || v > b + 1e-6) v = m;
       vals.push(v);
     }
-    vals = [...new Set(vals.map((v) => Math.round(v * 1000) / 1000))].sort((x, y) => x - y);
-    // höchstens n: überzählige nicht abbildbare Radien weglassen
+    vals = [...new Set(vals.filter(inT).map((v) => Math.round(v * 1000) / 1000))].sort((x, y) => x - y);
+    // höchstens n: überzählige nicht abbildbare Radien weglassen, Anfang und Ende bleiben
     while (vals.length > n) {
-      const i = vals.findIndex((v) => !inside(v));
+      const i = vals.findIndex((v, k) => k > 0 && k < vals.length - 1 && !inside(v));
       if (i < 0) break;
       vals.splice(i, 1);
     }

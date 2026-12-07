@@ -739,7 +739,7 @@ self.onmessage = (e) => {
         rest: r.off ? ` · ${mm1(Math.abs(r.off))} mm ${r.off > 0 ? 'breiter' : 'schmaler'} als eingestellt` : '',
       }));
     } else {
-      const radii = KV.scenarioRadii(uAll, 12, S.bmin === S.bmax), rlab = fmtAll(radii);
+      const radii = KV.scenarioRadii(S.tlo, S.thi, uAll, 12, S.bmin === S.bmax), rlab = fmtAll(radii);
       cells = radii.map((R, i) => {
         const hit = KV.best(R, grs, S.bmin, S.bmax);
         if (hit) return geo({ R, p: hit.p, grey: false, lab: rlab[i], w: KV.wall(hit.p.hi, hit.p.lo, hit.b), right: `Lamelle ${wUp(hit.b)} mm`, sub: `${fd(hit.p.hi)} / ${fd(hit.p.lo)}` });
@@ -748,6 +748,17 @@ self.onmessage = (e) => {
         const dd = 2 * Math.asin(Math.min(bm / (2 * R), 1)) * 180 / Math.PI;
         return geo({ R, p: null, grey: true, lab: rlab[i], w: KV.wall(15, 15 - dd, S.bmin), right: '', sub: 'nicht abbildbar' });
       });
+      // eine Zelle nur, wenn sie sich von der vorigen unterscheidet (anderes Paar oder andere Lamellenbreite);
+      // Anfang und Ende des Ziels bleiben, Lücken (grau) werden alle gezeigt
+      const same = (x, y) => x && y && !x.grey && !y.grey && x.p.hi === y.p.hi && x.p.lo === y.p.lo && x.right === y.right;
+      const kept = cells.length ? [cells[0]] : [];
+      for (let k = 1; k < cells.length; k++) {
+        const c = cells[k], last = k === cells.length - 1;
+        if (!last) { if (!same(c, kept[kept.length - 1])) kept.push(c); continue; }
+        if (same(c, kept[kept.length - 1]) && kept.length > 1) kept.pop();
+        kept.push(c);
+      }
+      cells = kept;
     }
     const cols = getComputedStyle(box).gridTemplateColumns.split(' ').length || 2;
     const VW = Math.max(220, ...cells.map((c) => c.maxX - c.minX + 8)), PAD = 4;
