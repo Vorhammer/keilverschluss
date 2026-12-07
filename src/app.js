@@ -750,10 +750,12 @@ self.onmessage = (e) => {
         rest: r.off ? ` · ${mm1(Math.abs(r.off))} mm ${r.off > 0 ? 'breiter' : 'schmaler'} als eingestellt` : '',
       }));
     } else {
+      // nötige Breite auf 0,1 mm aufgerundet; nur an den Grenzen der eingestellten Breite wird ein Rechenrest unter 0,01 mm übergangen
+      const edgeW = (b) => (Math.abs(b - S.bmin) < 0.01 ? S.bmin : Math.abs(b - S.bmax) < 0.01 ? S.bmax : Math.ceil(b * 10 - 1e-6) / 10);
       const radii = KV.scenarioRadii(S.tlo, S.thi, uAll, 12, S.bmin === S.bmax), rlab = S.bmin === S.bmax ? fmtAll(radii) : fmtR(radii, radii.edges || []);
       cells = radii.map((R, i) => {
         const hit = KV.best(R, grs, S.bmin, S.bmax);
-        if (hit) return geo({ R, p: hit.p, grey: false, lab: rlab[i], w: KV.wall(hit.p.hi, hit.p.lo, hit.b), right: `Lamelle ${mm1(Math.ceil(hit.b * 10 - 0.1) / 10)} mm`, sub: `${fd(hit.p.hi)} / ${fd(hit.p.lo)}` });
+        if (hit) return geo({ R, p: hit.p, grey: false, lab: rlab[i], w: KV.wall(hit.p.hi, hit.p.lo, hit.b), right: `Lamelle ${mm1(edgeW(hit.b))} mm`, sub: `${fd(hit.p.hi)} / ${fd(hit.p.lo)}` });
         // gedachte Wand mit schmalster Lamelle bei 15°, nur grau
         const bm = KV.bmid(S.bmin, 15, 15);
         const dd = 2 * Math.asin(Math.min(bm / (2 * R), 1)) * 180 / Math.PI;

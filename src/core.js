@@ -303,8 +303,9 @@ const KVF = () => {
       const m = open ? Math.sqrt(a * b) : (a + b) / 2, v = Math.round(m / st) * st;
       // in einer Lücke nicht dieselbe ganze Zahl wie ihre Ränder, sonst stünden zwei gleiche Beschriftungen nebeneinander
       const clash = open && (Math.round(v) === Math.round(a) || Math.round(v) === Math.round(b)) && Number.isInteger(Math.round(v * 10) / 10);
-      // möglichst mittig: zu den Grenzen mindestens ein Viertel des Verhältnisses der Lücke
-      const far = !open || (Math.log(v / a) >= Math.log(b / a) / 4 && Math.log(b / v) >= Math.log(b / a) / 4);
+      // möglichst mittig: zu den Grenzen mindestens 0,8 % Abstand, bei schmalen Lücken knapp die halbe Lücke
+      const need = Math.min(Math.log(1.008), Math.log(b / a) / 2.2);
+      const far = !open || (Math.log(v / a) >= need && Math.log(b / v) >= need);
       if (v > a + eps && v < b - eps && !clash && far) return Math.round(v * 10) / 10;
     }
     return Math.round((a + b) / 2 * 1000) / 1000;
