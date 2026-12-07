@@ -300,10 +300,12 @@ const KVF = () => {
   const niceIn = (a, b, open) => {
     const eps = open ? 1e-6 : -1e-6;
     for (let st = b - a >= 1 ? niceStep(b - a) : 1; st >= 0.1 - 1e-9; st = smaller(st)) {
-      const m = (a + b) / 2, v = Math.round(m / st) * st;
+      const m = open ? Math.sqrt(a * b) : (a + b) / 2, v = Math.round(m / st) * st;
       // in einer Lücke nicht dieselbe ganze Zahl wie ihre Ränder, sonst stünden zwei gleiche Beschriftungen nebeneinander
       const clash = open && (Math.round(v) === Math.round(a) || Math.round(v) === Math.round(b)) && Number.isInteger(Math.round(v * 10) / 10);
-      if (v > a + eps && v < b - eps && !clash) return Math.round(v * 10) / 10;
+      // möglichst mittig: zu den Grenzen mindestens ein Viertel des Verhältnisses der Lücke
+      const far = !open || (Math.log(v / a) >= Math.log(b / a) / 4 && Math.log(b / v) >= Math.log(b / a) / 4);
+      if (v > a + eps && v < b - eps && !clash && far) return Math.round(v * 10) / 10;
     }
     return Math.round((a + b) / 2 * 1000) / 1000;
   };
@@ -334,11 +336,12 @@ const KVF = () => {
     // Anfang und Ende des Ziels gehören zum ersten bzw. letzten Teilbereich, auch wenn der eine Lücke ist
     const segOf = (v) => (Math.abs(v - lo) < 1e-6 ? 0 : Math.abs(v - hi) < 1e-6 ? segs.length - 1
       : segs.findIndex((g) => (g.ok ? v >= g.a - 1e-6 && v <= g.b + 1e-6 : v > g.a + 1e-6 && v < g.b - 1e-6)));
-    // Raster: höchstens n Werte, benachbarte rund 1 % auseinander oder mehr (enges Ziel, etwa R 1 000 – 1 020: drei Werte)
-    const nr = Math.max(2, Math.min(n, Math.round(Math.log(hi / lo) / Math.log(1.01)) + 1));
+    // Raster: höchstens n Werte, rund 1 % auseinander oder mehr (enges Ziel R 1 000 – 1 020: 1 000, 1 010, 1 020)
+    const nr = Math.max(2, Math.min(n, Math.floor(Math.log(hi / lo) / Math.log(1.0099) + 1e-9) + 1));
     const r = Math.pow(hi / lo, 1 / (nr - 1));
     let vals = [lo, hi];
-    for (let k = 1; k < nr - 1; k++) { const v = lo * Math.pow(r, k), st = niceStep(v * (r - 1) / 2); vals.push(Math.round(v / st) * st); }
+    // gerundet auf einen runden Schritt bis zu einem Fünftel des Abstands (bei großen Abständen gröber als bei engen)
+    for (let k = 1; k < nr - 1; k++) { const v = lo * Math.pow(r, k), st = niceStep(v * (r - 1) / Math.max(2, Math.min(5, 0.25 / (r - 1)))); vals.push(Math.round(v / st) * st); }
     // Ränder jedes erreichbaren Teilbereichs genau: Anfang bei der schmalsten, Ende bei der breitesten eingestellten Lamelle
     const edges = new Set();
     for (const g of segs) {
@@ -348,10 +351,38 @@ const KVF = () => {
     }
     for (const g of segs) if (!vals.some((v) => segs[segOf(v)] === g)) vals.push(niceIn(g.a, g.b, !g.ok));
     vals = [...new Set(vals.filter(inT).map((v) => (edges.has(v) ? v : Math.round(v * 1000) / 1000)))].sort((p, q) => p - q);
-    // ein Rand wird auf ganze mm gerundet beschriftet; ein Rasterwert mit derselben Beschriftung entfällt
-    // (außer er ist der einzige Wert seines Teilbereichs, etwa in einer schmalen Lücke)
-    vals = vals.filter((v) => edges.has(v) || Math.abs(v - lo) < 1e-6 || Math.abs(v - hi) < 1e-6
-      || ![...edges].some((e) => Math.round(e) === Math.round(v)) || vals.filter((w) => segOf(w) === segOf(v)).length < 2);
+    const inside = (v) => u.some(([a, b]) => v >= a - 1e-6 && v <= b + 1e-6);
+    const isEnd = (v) => Math.abs(v - lo) < 1e-6 || Math.abs(v - hi) < 1e-6;
+    const others = (v) => vals.filter((w) => w !== v && segOf(w) === segOf(v)).length;
+    // ein Rasterwert in einer eingeschmolzenen Lücke unter 1 % wäre grau, obwohl der Teilbereich als erreichbar gilt:
+    // dann weglassen oder auf den nächsten erreichbaren Punkt setzen
+    vals = vals.map((v) => {
+      if (edges.has(v) || isEnd(v) || segOf(v) < 0 || !segs[segOf(v)].ok || inside(v)) return v;
+      if (others(v) > 0) return null;
+      let best = v, d = Infinity;
+      for (const [a, b] of u) for (const w of [a, b]) if (Math.abs(w - v) < d && segOf(w) === segOf(v)) { d = Math.abs(w - v); best = w; }
+      return best;
+    }).filter((v) => v !== null);
+    vals = [...new Set(vals)].sort((p, q) => p - q);
+    // benachbarte Zellen rund 1 % auseinander (durch das Runden mindestens 0,8 %). Vorrang: Zielanfang und -ende sowie Ränder, dann der einzige Wert
+    // eines Teilbereichs (etwa einer schmalen Lücke), zuletzt Rasterwerte
+    const prio = (v) => (isEnd(v) || edges.has(v) ? 3 : others(v) === 0 ? 2 : 1);
+    for (let again = true; again;) {
+      again = false;
+      for (let k = 1; k < vals.length; k++) {
+        if (vals[k] / vals[k - 1] >= 1.0079) continue;
+        const pa = prio(vals[k - 1]), pb = prio(vals[k]);
+        // der einzige Wert einer Lücke dicht an einem Rand rückt in die Mitte seiner Lücke
+        if (Math.min(pa, pb) === 2 && Math.max(pa, pb) === 3) {
+          const j = pa === 2 ? k - 1 : k, g = segs[segOf(vals[j])];
+          if (g && !g.ok) { const m = niceIn(g.a, g.b, true); if (m !== vals[j] && !vals.includes(m)) { vals[j] = m; vals.sort((p, q) => p - q); again = true; break; } }
+          continue;
+        }
+        if (Math.min(pa, pb) >= 2) continue;
+        vals.splice(pa < pb || (pa === pb && !isEnd(vals[k - 1]) && k - 1 > 0) ? k - 1 : k, 1);
+        again = true; break;
+      }
+    }
     const fixed = (v) => Math.abs(v - lo) < 1e-6 || Math.abs(v - hi) < 1e-6;
     while (vals.length > n) {
       const cnt = new Map(); for (const v of vals) { const s = segOf(v); cnt.set(s, (cnt.get(s) || 0) + 1); }

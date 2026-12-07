@@ -49,7 +49,9 @@
   const fmtR = (vs, edges = []) => {
     const l0 = vs.map((v) => (edges.includes(v) || Math.abs(v - Math.round(v)) <= 1e-6 ? fmt(v) : f1(v)));
     // fallen zwei Beschriftungen zusammen (etwa ein Rand dicht am Zielanfang), bekommen sie Nachkommastellen
-    return l0.map((l, i) => (l0.some((m, j) => j !== i && m === l) ? (vs.some((w, j) => j !== i && f1(w) === f1(vs[i])) ? f2(vs[i]) : f1(vs[i])) : l));
+    const f3 = (v) => { const r = Math.round(v * 1000) / 1000, i = Math.floor(r); return fmt(i) + ',' + String(Math.round((r - i) * 1000)).padStart(3, '0'); };
+    const uniq = (f, i) => !vs.some((w, j) => j !== i && f(w) === f(vs[i]));
+    return l0.map((l, i) => (l0.some((m, j) => j !== i && m === l) ? (uniq(f1, i) ? f1(vs[i]) : uniq(f2, i) ? f2(vs[i]) : f3(vs[i])) : l));
   };
   const fw = (v) => String(v).replace('.', ',');
   const wUp = (b) => (Number.isInteger(S.bmin) && Number.isInteger(S.bmax) ? String(Math.ceil(b - 1e-6)) : fw(Math.ceil(b * 10 - 1e-6) / 10));
@@ -751,7 +753,7 @@ self.onmessage = (e) => {
       const radii = KV.scenarioRadii(S.tlo, S.thi, uAll, 12, S.bmin === S.bmax), rlab = S.bmin === S.bmax ? fmtAll(radii) : fmtR(radii, radii.edges || []);
       cells = radii.map((R, i) => {
         const hit = KV.best(R, grs, S.bmin, S.bmax);
-        if (hit) return geo({ R, p: hit.p, grey: false, lab: rlab[i], w: KV.wall(hit.p.hi, hit.p.lo, hit.b), right: `Lamelle ${mm1(Math.ceil(hit.b * 10 - 1e-3) / 10)} mm`, sub: `${fd(hit.p.hi)} / ${fd(hit.p.lo)}` });
+        if (hit) return geo({ R, p: hit.p, grey: false, lab: rlab[i], w: KV.wall(hit.p.hi, hit.p.lo, hit.b), right: `Lamelle ${mm1(Math.ceil(hit.b * 10 - 0.1) / 10)} mm`, sub: `${fd(hit.p.hi)} / ${fd(hit.p.lo)}` });
         // gedachte Wand mit schmalster Lamelle bei 15°, nur grau
         const bm = KV.bmid(S.bmin, 15, 15);
         const dd = 2 * Math.asin(Math.min(bm / (2 * R), 1)) * 180 / Math.PI;
@@ -767,7 +769,7 @@ self.onmessage = (e) => {
         const off = c.grey, i = cells.indexOf(c);
         const cell = document.createElement('div'); cell.className = 'cell' + (off ? ' off' : '');
         const cx = (c.minX + c.maxX) / 2;
-        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': single ? `R ${c.lab}, ${c.sub}, ${c.right}` : (c.p ? `R ${c.lab.replace(' – ', ' bis ')} mit ${c.sub}, ${c.right}` : `R ${c.lab}, nicht abbildbar`) });
+        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': single ? `R ${c.lab}, ${c.sub}, ${c.right}` : (c.p ? `R ${c.lab} mit ${c.sub}, ${c.right}` : `R ${c.lab}, nicht abbildbar`) });
         const defs = el('defs', {}, s);
         const hid = 'hS' + r0 + '_' + i;
         hatchDef(defs, hid, 4.4, 2.2);
@@ -780,9 +782,9 @@ self.onmessage = (e) => {
         cell.appendChild(s);
         const t = document.createElement('div');
         const head = document.createElement('div'); head.className = 'head';
-        const r = document.createElement('span'); r.className = 'r'; r.textContent = 'R ' + c.lab; if (c.lab.includes(' – ')) r.setAttribute('aria-label', 'R ' + c.lab.replace(' – ', ' bis ')); head.appendChild(r);
+        const r = document.createElement('span'); r.className = 'r'; r.textContent = 'R ' + c.lab; head.appendChild(r);
         t.appendChild(head);
-        // Lamellenbreite immer in der Unterzeile vor dem Paar, damit jede Zelle gleich aufgebaut ist, auch mit Radiusbereich
+        // Lamellenbreite immer in der Unterzeile vor dem Paar, damit jede Zelle gleich aufgebaut ist
         const pre = c.right ? c.right + ' · ' : '';
         const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = pre + c.sub;
         // festgesetzter Winkel mit Schloss
