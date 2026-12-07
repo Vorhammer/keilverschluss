@@ -1601,7 +1601,7 @@ self.onmessage = (e) => {
         cell.appendChild(s);
         const t = document.createElement('div');
         const head = document.createElement('div'); head.className = 'head';
-        const r = document.createElement('span'); r.className = 'r'; r.textContent = 'R ' + c.lab; head.appendChild(r);
+        const r = document.createElement('span'); r.className = 'r'; r.textContent = 'R ' + c.lab; if (c.lab.includes(' – ')) r.setAttribute('aria-label', 'R ' + c.lab.replace(' – ', ' bis ')); head.appendChild(r);
         t.appendChild(head);
         // Lamellenbreite immer in der Unterzeile vor dem Paar, damit jede Zelle gleich aufgebaut ist, auch mit Radiusbereich
         const pre = c.right ? c.right + ' · ' : '';
