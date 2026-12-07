@@ -332,6 +332,14 @@ const KVF = () => {
     const r = Math.pow(hi / lo, 1 / (n - 1));
     let vals = [lo, hi];
     for (let k = 1; k < n - 1; k++) { const v = lo * Math.pow(r, k), st = niceStep(v * (r - 1) / 2); vals.push(Math.round(v / st) * st); }
+    // Ränder jedes erreichbaren Teilbereichs: Anfang (schmalste Lamelle) und Ende (breiteste), auf ganze mm nach innen gerundet
+    const edges = new Set();
+    const inward = (v, a, b, up) => { const w = up ? Math.ceil(v - 1e-9) : Math.floor(v + 1e-9); if (w >= a - 1e-6 && w <= b + 1e-6) return w; const t = up ? Math.ceil(v * 10 - 1e-6) / 10 : Math.floor(v * 10 + 1e-6) / 10; return t >= a - 1e-6 && t <= b + 1e-6 ? t : v; };
+    for (const g of segs) {
+      if (!g.ok) continue;
+      if (g.a > lo + 1e-6) { const v = Math.round(inward(g.a, g.a, g.b, true) * 1000) / 1000; vals.push(v); edges.add(v); }
+      if (g.b < hi - 1e-6) { const v = Math.round(inward(g.b, g.a, g.b, false) * 1000) / 1000; vals.push(v); edges.add(v); }
+    }
     for (const g of segs) if (!vals.some((v) => segs[segOf(v)] === g)) vals.push(niceIn(g.a, g.b, !g.ok));
     vals = [...new Set(vals.filter(inT).map((v) => Math.round(v * 1000) / 1000))].sort((p, q) => p - q);
     const fixed = (v) => Math.abs(v - lo) < 1e-6 || Math.abs(v - hi) < 1e-6;
@@ -339,11 +347,13 @@ const KVF = () => {
       const cnt = new Map(); for (const v of vals) { const s = segOf(v); cnt.set(s, (cnt.get(s) || 0) + 1); }
       // zuerst einen Radius dort weglassen, wo ein Teilbereich mehrere hat: den mit dem engsten Abstand zur Nachbarin
       let best = -1, bd = Infinity;
-      vals.forEach((v, k) => {
-        if (fixed(v) || cnt.get(segOf(v)) < 2) return;
+      // Rasterwerte zuerst, Ränder erst, wenn kein Rasterwert mehr übrig ist
+      const pass = (useEdges) => vals.forEach((v, k) => {
+        if (fixed(v) || cnt.get(segOf(v)) < 2 || edges.has(v) !== useEdges) return;
         const d = Math.min(k > 0 ? Math.log(v / vals[k - 1]) : Infinity, k < vals.length - 1 ? Math.log(vals[k + 1] / v) : Infinity);
         if (d < bd) { bd = d; best = k; }
       });
+      pass(false); if (best < 0) pass(true);
       // sonst den kleinsten Teilbereich (nach Verhältnis) opfern
       if (best < 0) vals.forEach((v, k) => { if (fixed(v)) return; const g = segs[segOf(v)], d = g ? Math.log(g.b / g.a) : 0; if (d < bd) { bd = d; best = k; } });
       if (best < 0) break;
