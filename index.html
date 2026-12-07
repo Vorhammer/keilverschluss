@@ -698,34 +698,60 @@ const KVF = () => {
   // runde Radien
   // runder Schritt 1, 2 oder 5 mal Zehnerpotenz, höchstens d, mindestens 1 mm
   const niceStep = (d) => { if (d < 1) return 1; const e = Math.pow(10, Math.floor(Math.log10(d))), m = d / e; return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * e; };
-  // Szenario-Radien im Zielbereich lo … hi: geometrisch verteilt (gleiches Verhältnis, weil der Knick vom Verhältnis abhängt),
-  // je auf einen runden Schritt bis zum halben Abstand zur Nachbarin gerundet; Anfang und Ende des Ziels sind immer dabei.
+  // nächstkleinerer runder Schritt: 5 → 2 → 1 → 0,5 …
+  const smaller = (st) => { const e = Math.pow(10, Math.floor(Math.log10(st) + 1e-9)), m = Math.round(st / e); return (m === 5 ? 2 : m === 2 ? 1 : 0.5) * e; };
+  // möglichst runder Wert in (a, b), bei einer Lücke echt innerhalb, mindestens auf 0,1 mm
+  const niceIn = (a, b, open) => {
+    const eps = open ? 1e-6 : -1e-6;
+    for (let st = b - a >= 1 ? niceStep(b - a) : 1; st >= 0.1 - 1e-9; st = smaller(st)) {
+      const m = (a + b) / 2, v = Math.round(m / st) * st;
+      if (v > a + eps && v < b - eps) return Math.round(v * 10) / 10;
+    }
+    return Math.round((a + b) / 2 * 1000) / 1000;
+  };
+  // Szenario-Radien im Zielbereich lo … hi. Das Ziel zerfällt in erreichbare Teilbereiche und Lücken; jeder davon bekommt
+  // mindestens einen Radius, damit keine Lücke verschwindet. Darüber hinaus geometrisch verteilt (gleiches Verhältnis, weil der
+  // Knick vom Verhältnis abhängt), je auf einen runden Schritt bis zum halben Abstand gerundet. Anfang und Ende des Ziels sind dabei.
+  // Höchstens n; gibt es mehr Teilbereiche als n, bleiben die größten (Anfang und Ende immer).
   const scenarioRadii = (lo, hi, u, n = 12, points = false) => {
+    if (!u.length) return [];
     const inT = (v) => v >= lo - 1e-6 && v <= hi + 1e-6;
-    // Lamellenbreite auf einem Wert: nur die einzelnen Radien der Paare im Ziel, bei mehr als n gleichmäßig ausgewählt
+    // Lamellenbreite auf einem Wert: nur die einzelnen Radien der Paare im Ziel (Anfang und Ende jedes Eintrags sind Paar-Radien)
     if (points) {
-      const pts = u.map(([a]) => a).filter(inT);
+      const pts = [...new Set(u.flatMap(([a, b]) => [a, b]).filter(inT))].sort((x, y) => x - y);
       return pts.length <= n ? pts : Array.from({ length: n }, (_, k) => pts[Math.round(k * (pts.length - 1) / (n - 1))]);
     }
     if (hi - lo < 1e-6) return [lo];
+    const segs = []; let x = lo;
+    for (const [a, b] of u) {
+      if (b < lo - 1e-6 || a > hi + 1e-6) continue;
+      const A = Math.max(a, lo), B = Math.min(b, hi);
+      if (A > x + 1e-6) segs.push({ a: x, b: A, ok: false });
+      segs.push({ a: A, b: B, ok: true }); x = B;
+    }
+    if (x < hi - 1e-6) segs.push({ a: x, b: hi, ok: false });
+    // Anfang und Ende des Ziels gehören zum ersten bzw. letzten Teilbereich, auch wenn der eine Lücke ist
+    const segOf = (v) => (Math.abs(v - lo) < 1e-6 ? 0 : Math.abs(v - hi) < 1e-6 ? segs.length - 1
+      : segs.findIndex((g) => (g.ok ? v >= g.a - 1e-6 && v <= g.b + 1e-6 : v > g.a + 1e-6 && v < g.b - 1e-6)));
     const r = Math.pow(hi / lo, 1 / (n - 1));
     let vals = [lo, hi];
     for (let k = 1; k < n - 1; k++) { const v = lo * Math.pow(r, k), st = niceStep(v * (r - 1) / 2); vals.push(Math.round(v / st) * st); }
-    const inside = (v) => u.some(([a, b]) => v >= a - 1e-6 && v <= b + 1e-6);
-    // jeder abgedeckte Bereich im Ziel bekommt mindestens einen Radius
-    for (const [a0, b0] of u) {
-      const a = Math.max(a0, lo), b = Math.min(b0, hi);
-      if (a > b + 1e-6 || vals.some((v) => v >= a - 1e-6 && v <= b + 1e-6)) continue;
-      const m = (a + b) / 2, st = niceStep((b - a) / 2); let v = Math.round(m / st) * st;
-      if (v < a - 1e-6 || v > b + 1e-6) v = m;
-      vals.push(v);
-    }
-    vals = [...new Set(vals.filter(inT).map((v) => Math.round(v * 1000) / 1000))].sort((x, y) => x - y);
-    // höchstens n: überzählige nicht abbildbare Radien weglassen, Anfang und Ende bleiben
+    for (const g of segs) if (!vals.some((v) => segs[segOf(v)] === g)) vals.push(niceIn(g.a, g.b, !g.ok));
+    vals = [...new Set(vals.filter(inT).map((v) => Math.round(v * 1000) / 1000))].sort((p, q) => p - q);
+    const fixed = (v) => Math.abs(v - lo) < 1e-6 || Math.abs(v - hi) < 1e-6;
     while (vals.length > n) {
-      const i = vals.findIndex((v, k) => k > 0 && k < vals.length - 1 && !inside(v));
-      if (i < 0) break;
-      vals.splice(i, 1);
+      const cnt = new Map(); for (const v of vals) { const s = segOf(v); cnt.set(s, (cnt.get(s) || 0) + 1); }
+      // zuerst einen Radius dort weglassen, wo ein Teilbereich mehrere hat: den mit dem engsten Abstand zur Nachbarin
+      let best = -1, bd = Infinity;
+      vals.forEach((v, k) => {
+        if (fixed(v) || cnt.get(segOf(v)) < 2) return;
+        const d = Math.min(k > 0 ? Math.log(v / vals[k - 1]) : Infinity, k < vals.length - 1 ? Math.log(vals[k + 1] / v) : Infinity);
+        if (d < bd) { bd = d; best = k; }
+      });
+      // sonst den kleinsten Teilbereich (nach Verhältnis) opfern
+      if (best < 0) vals.forEach((v, k) => { if (fixed(v)) return; const g = segs[segOf(v)], d = g ? Math.log(g.b / g.a) : 0; if (d < bd) { bd = d; best = k; } });
+      if (best < 0) break;
+      vals.splice(best, 1);
     }
     return vals;
   };
@@ -831,7 +857,11 @@ const KV = KVF();
   const NB = ' ';
   const fmt = (v) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NB);
   const f1 = (v) => { const r = Math.round(v * 10) / 10, i = Math.floor(r); return fmt(i) + ',' + Math.round((r - i) * 10); };
-  const fmtAll = (vs) => vs.map((v) => (vs.some((w) => w !== v && fmt(w) === fmt(v)) ? f1(v) : fmt(v)));
+  const f2 = (v) => { const r = Math.round(v * 100) / 100, i = Math.floor(r); return fmt(i) + ',' + String(Math.round((r - i) * 100)).padStart(2, '0'); };
+  // Radien eindeutig beschriften: ganze mm, bei Gleichstand eine, wenn nötig zwei Nachkommastellen
+  const fmtAll = (vs) => vs.map((v) => (!vs.some((w) => w !== v && fmt(w) === fmt(v)) ? fmt(v) : !vs.some((w) => w !== v && f1(w) === f1(v)) ? f1(v) : f2(v)));
+  // Szenario-Radien im Bereichsmodus sind runde Werte; liegt einer auf einem Zehntel, wird das Zehntel gezeigt
+  const fmtR = (vs) => vs.map((v) => (Math.abs(v - Math.round(v)) > 1e-6 ? f1(v) : fmt(v)));
   const fw = (v) => String(v).replace('.', ',');
   const wUp = (b) => (Number.isInteger(S.bmin) && Number.isInteger(S.bmax) ? String(Math.ceil(b - 1e-6)) : fw(Math.ceil(b * 10 - 1e-6) / 10));
   const fd = (a) => String(Math.round(a * 100) / 100).replace('.', ',') + '°';
@@ -1529,7 +1559,7 @@ self.onmessage = (e) => {
         rest: r.off ? ` · ${mm1(Math.abs(r.off))} mm ${r.off > 0 ? 'breiter' : 'schmaler'} als eingestellt` : '',
       }));
     } else {
-      const radii = KV.scenarioRadii(S.tlo, S.thi, uAll, 12, S.bmin === S.bmax), rlab = fmtAll(radii);
+      const radii = KV.scenarioRadii(S.tlo, S.thi, uAll, 12, S.bmin === S.bmax), rlab = S.bmin === S.bmax ? fmtAll(radii) : fmtR(radii);
       cells = radii.map((R, i) => {
         const hit = KV.best(R, grs, S.bmin, S.bmax);
         if (hit) return geo({ R, p: hit.p, grey: false, lab: rlab[i], w: KV.wall(hit.p.hi, hit.p.lo, hit.b), right: `Lamelle ${wUp(hit.b)} mm`, sub: `${fd(hit.p.hi)} / ${fd(hit.p.lo)}` });
@@ -1558,7 +1588,7 @@ self.onmessage = (e) => {
         const off = c.grey, i = cells.indexOf(c);
         const cell = document.createElement('div'); cell.className = 'cell' + (off ? ' off' : '');
         const cx = (c.minX + c.maxX) / 2;
-        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': single ? `R ${c.lab}, ${c.sub}, ${c.right}` : (c.p ? `R ${c.lab} mit ${c.sub}, ${c.right}` : `R ${c.lab}, nicht abbildbar`) });
+        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': single ? `R ${c.lab}, ${c.sub}, ${c.right}` : (c.p ? `R ${c.lab.replace(' – ', ' bis ')} mit ${c.sub}, ${c.right}` : `R ${c.lab}, nicht abbildbar`) });
         const defs = el('defs', {}, s);
         const hid = 'hS' + r0 + '_' + i;
         hatchDef(defs, hid, 4.4, 2.2);
@@ -1589,7 +1619,10 @@ self.onmessage = (e) => {
     $('scen-sum').textContent = single ? (nOk ? `${nOk} ${nOk === 1 ? 'Fräserpaar' : 'Fräserpaare'} für R ${fmt(S.tlo)}` : `kein Fräserpaar für R ${fmt(S.tlo)}`) : (cells.length ? `${cells.length} ${cells.length === 1 ? 'Szenario' : 'Szenarien'}` : 'keine Szenarien');
     if (!cells.length) {
       const m = document.createElement('div'); m.className = 'msg'; m.style.gridColumn = '1 / -1';
-      m.textContent = single && KV.pairs([...S.exist, ...S.added]).length ? `R ${fmt(S.tlo)} mm ist ${S.lock !== null ? `mit festgesetztem ${fd(S.lock)}` : 'mit diesen Fräsern'} auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.` : noPairMsg();
+      const anyPair = KV.pairs([...S.exist, ...S.added]).length > 0;
+      m.textContent = !anyPair ? noPairMsg()
+        : single ? `R ${fmt(S.tlo)} mm ist ${S.lock !== null ? `mit festgesetztem ${fd(S.lock)}` : 'mit diesen Fräsern'} auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.`
+        : `Bei ${fw(S.bmin)} mm Lamelle ergibt kein Fräserpaar${S.lock !== null ? ` mit ${fd(S.lock)}` : ''} einen Radius im Ziel.`;
       box.appendChild(m);
     }
   };

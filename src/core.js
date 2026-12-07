@@ -294,34 +294,60 @@ const KVF = () => {
   // runde Radien
   // runder Schritt 1, 2 oder 5 mal Zehnerpotenz, höchstens d, mindestens 1 mm
   const niceStep = (d) => { if (d < 1) return 1; const e = Math.pow(10, Math.floor(Math.log10(d))), m = d / e; return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * e; };
-  // Szenario-Radien im Zielbereich lo … hi: geometrisch verteilt (gleiches Verhältnis, weil der Knick vom Verhältnis abhängt),
-  // je auf einen runden Schritt bis zum halben Abstand zur Nachbarin gerundet; Anfang und Ende des Ziels sind immer dabei.
+  // nächstkleinerer runder Schritt: 5 → 2 → 1 → 0,5 …
+  const smaller = (st) => { const e = Math.pow(10, Math.floor(Math.log10(st) + 1e-9)), m = Math.round(st / e); return (m === 5 ? 2 : m === 2 ? 1 : 0.5) * e; };
+  // möglichst runder Wert in (a, b), bei einer Lücke echt innerhalb, mindestens auf 0,1 mm
+  const niceIn = (a, b, open) => {
+    const eps = open ? 1e-6 : -1e-6;
+    for (let st = b - a >= 1 ? niceStep(b - a) : 1; st >= 0.1 - 1e-9; st = smaller(st)) {
+      const m = (a + b) / 2, v = Math.round(m / st) * st;
+      if (v > a + eps && v < b - eps) return Math.round(v * 10) / 10;
+    }
+    return Math.round((a + b) / 2 * 1000) / 1000;
+  };
+  // Szenario-Radien im Zielbereich lo … hi. Das Ziel zerfällt in erreichbare Teilbereiche und Lücken; jeder davon bekommt
+  // mindestens einen Radius, damit keine Lücke verschwindet. Darüber hinaus geometrisch verteilt (gleiches Verhältnis, weil der
+  // Knick vom Verhältnis abhängt), je auf einen runden Schritt bis zum halben Abstand gerundet. Anfang und Ende des Ziels sind dabei.
+  // Höchstens n; gibt es mehr Teilbereiche als n, bleiben die größten (Anfang und Ende immer).
   const scenarioRadii = (lo, hi, u, n = 12, points = false) => {
+    if (!u.length) return [];
     const inT = (v) => v >= lo - 1e-6 && v <= hi + 1e-6;
-    // Lamellenbreite auf einem Wert: nur die einzelnen Radien der Paare im Ziel, bei mehr als n gleichmäßig ausgewählt
+    // Lamellenbreite auf einem Wert: nur die einzelnen Radien der Paare im Ziel (Anfang und Ende jedes Eintrags sind Paar-Radien)
     if (points) {
-      const pts = u.map(([a]) => a).filter(inT);
+      const pts = [...new Set(u.flatMap(([a, b]) => [a, b]).filter(inT))].sort((x, y) => x - y);
       return pts.length <= n ? pts : Array.from({ length: n }, (_, k) => pts[Math.round(k * (pts.length - 1) / (n - 1))]);
     }
     if (hi - lo < 1e-6) return [lo];
+    const segs = []; let x = lo;
+    for (const [a, b] of u) {
+      if (b < lo - 1e-6 || a > hi + 1e-6) continue;
+      const A = Math.max(a, lo), B = Math.min(b, hi);
+      if (A > x + 1e-6) segs.push({ a: x, b: A, ok: false });
+      segs.push({ a: A, b: B, ok: true }); x = B;
+    }
+    if (x < hi - 1e-6) segs.push({ a: x, b: hi, ok: false });
+    // Anfang und Ende des Ziels gehören zum ersten bzw. letzten Teilbereich, auch wenn der eine Lücke ist
+    const segOf = (v) => (Math.abs(v - lo) < 1e-6 ? 0 : Math.abs(v - hi) < 1e-6 ? segs.length - 1
+      : segs.findIndex((g) => (g.ok ? v >= g.a - 1e-6 && v <= g.b + 1e-6 : v > g.a + 1e-6 && v < g.b - 1e-6)));
     const r = Math.pow(hi / lo, 1 / (n - 1));
     let vals = [lo, hi];
     for (let k = 1; k < n - 1; k++) { const v = lo * Math.pow(r, k), st = niceStep(v * (r - 1) / 2); vals.push(Math.round(v / st) * st); }
-    const inside = (v) => u.some(([a, b]) => v >= a - 1e-6 && v <= b + 1e-6);
-    // jeder abgedeckte Bereich im Ziel bekommt mindestens einen Radius
-    for (const [a0, b0] of u) {
-      const a = Math.max(a0, lo), b = Math.min(b0, hi);
-      if (a > b + 1e-6 || vals.some((v) => v >= a - 1e-6 && v <= b + 1e-6)) continue;
-      const m = (a + b) / 2, st = niceStep((b - a) / 2); let v = Math.round(m / st) * st;
-      if (v < a - 1e-6 || v > b + 1e-6) v = m;
-      vals.push(v);
-    }
-    vals = [...new Set(vals.filter(inT).map((v) => Math.round(v * 1000) / 1000))].sort((x, y) => x - y);
-    // höchstens n: überzählige nicht abbildbare Radien weglassen, Anfang und Ende bleiben
+    for (const g of segs) if (!vals.some((v) => segs[segOf(v)] === g)) vals.push(niceIn(g.a, g.b, !g.ok));
+    vals = [...new Set(vals.filter(inT).map((v) => Math.round(v * 1000) / 1000))].sort((p, q) => p - q);
+    const fixed = (v) => Math.abs(v - lo) < 1e-6 || Math.abs(v - hi) < 1e-6;
     while (vals.length > n) {
-      const i = vals.findIndex((v, k) => k > 0 && k < vals.length - 1 && !inside(v));
-      if (i < 0) break;
-      vals.splice(i, 1);
+      const cnt = new Map(); for (const v of vals) { const s = segOf(v); cnt.set(s, (cnt.get(s) || 0) + 1); }
+      // zuerst einen Radius dort weglassen, wo ein Teilbereich mehrere hat: den mit dem engsten Abstand zur Nachbarin
+      let best = -1, bd = Infinity;
+      vals.forEach((v, k) => {
+        if (fixed(v) || cnt.get(segOf(v)) < 2) return;
+        const d = Math.min(k > 0 ? Math.log(v / vals[k - 1]) : Infinity, k < vals.length - 1 ? Math.log(vals[k + 1] / v) : Infinity);
+        if (d < bd) { bd = d; best = k; }
+      });
+      // sonst den kleinsten Teilbereich (nach Verhältnis) opfern
+      if (best < 0) vals.forEach((v, k) => { if (fixed(v)) return; const g = segs[segOf(v)], d = g ? Math.log(g.b / g.a) : 0; if (d < bd) { bd = d; best = k; } });
+      if (best < 0) break;
+      vals.splice(best, 1);
     }
     return vals;
   };

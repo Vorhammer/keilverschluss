@@ -41,7 +41,11 @@
   const NB = ' ';
   const fmt = (v) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NB);
   const f1 = (v) => { const r = Math.round(v * 10) / 10, i = Math.floor(r); return fmt(i) + ',' + Math.round((r - i) * 10); };
-  const fmtAll = (vs) => vs.map((v) => (vs.some((w) => w !== v && fmt(w) === fmt(v)) ? f1(v) : fmt(v)));
+  const f2 = (v) => { const r = Math.round(v * 100) / 100, i = Math.floor(r); return fmt(i) + ',' + String(Math.round((r - i) * 100)).padStart(2, '0'); };
+  // Radien eindeutig beschriften: ganze mm, bei Gleichstand eine, wenn nötig zwei Nachkommastellen
+  const fmtAll = (vs) => vs.map((v) => (!vs.some((w) => w !== v && fmt(w) === fmt(v)) ? fmt(v) : !vs.some((w) => w !== v && f1(w) === f1(v)) ? f1(v) : f2(v)));
+  // Szenario-Radien im Bereichsmodus sind runde Werte; liegt einer auf einem Zehntel, wird das Zehntel gezeigt
+  const fmtR = (vs) => vs.map((v) => (Math.abs(v - Math.round(v)) > 1e-6 ? f1(v) : fmt(v)));
   const fw = (v) => String(v).replace('.', ',');
   const wUp = (b) => (Number.isInteger(S.bmin) && Number.isInteger(S.bmax) ? String(Math.ceil(b - 1e-6)) : fw(Math.ceil(b * 10 - 1e-6) / 10));
   const fd = (a) => String(Math.round(a * 100) / 100).replace('.', ',') + '°';
@@ -739,7 +743,7 @@ self.onmessage = (e) => {
         rest: r.off ? ` · ${mm1(Math.abs(r.off))} mm ${r.off > 0 ? 'breiter' : 'schmaler'} als eingestellt` : '',
       }));
     } else {
-      const radii = KV.scenarioRadii(S.tlo, S.thi, uAll, 12, S.bmin === S.bmax), rlab = fmtAll(radii);
+      const radii = KV.scenarioRadii(S.tlo, S.thi, uAll, 12, S.bmin === S.bmax), rlab = S.bmin === S.bmax ? fmtAll(radii) : fmtR(radii);
       cells = radii.map((R, i) => {
         const hit = KV.best(R, grs, S.bmin, S.bmax);
         if (hit) return geo({ R, p: hit.p, grey: false, lab: rlab[i], w: KV.wall(hit.p.hi, hit.p.lo, hit.b), right: `Lamelle ${wUp(hit.b)} mm`, sub: `${fd(hit.p.hi)} / ${fd(hit.p.lo)}` });
@@ -768,7 +772,7 @@ self.onmessage = (e) => {
         const off = c.grey, i = cells.indexOf(c);
         const cell = document.createElement('div'); cell.className = 'cell' + (off ? ' off' : '');
         const cx = (c.minX + c.maxX) / 2;
-        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': single ? `R ${c.lab}, ${c.sub}, ${c.right}` : (c.p ? `R ${c.lab} mit ${c.sub}, ${c.right}` : `R ${c.lab}, nicht abbildbar`) });
+        const s = el('svg', { viewBox: `${(cx - VW / 2).toFixed(2)} ${(c.minY - PAD).toFixed(2)} ${VW} ${hmax.toFixed(2)}`, role: 'img', 'aria-label': single ? `R ${c.lab}, ${c.sub}, ${c.right}` : (c.p ? `R ${c.lab.replace(' – ', ' bis ')} mit ${c.sub}, ${c.right}` : `R ${c.lab}, nicht abbildbar`) });
         const defs = el('defs', {}, s);
         const hid = 'hS' + r0 + '_' + i;
         hatchDef(defs, hid, 4.4, 2.2);
@@ -799,7 +803,10 @@ self.onmessage = (e) => {
     $('scen-sum').textContent = single ? (nOk ? `${nOk} ${nOk === 1 ? 'Fräserpaar' : 'Fräserpaare'} für R ${fmt(S.tlo)}` : `kein Fräserpaar für R ${fmt(S.tlo)}`) : (cells.length ? `${cells.length} ${cells.length === 1 ? 'Szenario' : 'Szenarien'}` : 'keine Szenarien');
     if (!cells.length) {
       const m = document.createElement('div'); m.className = 'msg'; m.style.gridColumn = '1 / -1';
-      m.textContent = single && KV.pairs([...S.exist, ...S.added]).length ? `R ${fmt(S.tlo)} mm ist ${S.lock !== null ? `mit festgesetztem ${fd(S.lock)}` : 'mit diesen Fräsern'} auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.` : noPairMsg();
+      const anyPair = KV.pairs([...S.exist, ...S.added]).length > 0;
+      m.textContent = !anyPair ? noPairMsg()
+        : single ? `R ${fmt(S.tlo)} mm ist ${S.lock !== null ? `mit festgesetztem ${fd(S.lock)}` : 'mit diesen Fräsern'} auch zwischen 20 und 60 mm Lamellenbreite nicht erreichbar.`
+        : `Bei ${fw(S.bmin)} mm Lamelle ergibt kein Fräserpaar${S.lock !== null ? ` mit ${fd(S.lock)}` : ''} einen Radius im Ziel.`;
       box.appendChild(m);
     }
   };
